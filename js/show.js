@@ -124,21 +124,22 @@ const PLACE = {
    vec3 fl(vec2 p){float r=length(p),a=atan(p.y,p.x)+w*.15,k=0.;for(int i=1;i<5;i++)k+=ln(r-float(i)*.62,.022);float pe=abs(fract(a*1.909)-.5)*2.,d=abs(r-1.24-.5*(1.-pe*pe));k+=ln(d,.03)*step(r,2.);return vec3(.018,.006,.04)+vec3(.8,.35,1.5)*k*exp(-r*.24)+vec3(1.2,.7,.2)*ln(r-.62,.03);}`,
 };
 const cast = new Map(), DV = `varying vec3 d;void main(){vec4 q=inverse(projectionMatrix)*vec4(position.xy,1.,1.);d=mat3(inverse(viewMatrix))*(q.xyz/q.w);gl_Position=vec4(position.xy,.999999,1.);}`;
-const DF = n => `varying vec3 d;uniform float w,op;uniform vec3 at,fw;uniform vec4 uFeet[4];${NOISE}${FBM}${PLACE[n]}
-void main(){vec3 r=normalize(d),R=vec3(-fw.z,0.,fw.x);float z=max(.05,dot(r,fw));vec2 s=vec2(dot(r,R)/z,r.y/z)*1.55;vec3 c;float hz=0.;
+const DF = n => `varying vec3 d;uniform float w,op,dim,up;uniform vec3 at,fw;uniform vec4 uFeet[4];${NOISE}${FBM}${PLACE[n]}
+void main(){vec3 r=normalize(d),R=vec3(-fw.z,0.,fw.x);float z=max(.05,dot(r,fw));vec2 s=vec2(dot(r,R)/z,r.y/z-up)*1.55;vec3 c;float hz=0.;
  if(r.y<-.004){float t=(at.y-cameraPosition.y)/r.y;vec3 P=cameraPosition+r*t;vec2 p=vec2(dot(P-at,R),dot(P-at,fw))/62.;float far=smoothstep(4.,11.,length(p));c=mix(fl(p),sk(vec2(s.x,.01))*.55,far);float sd=1.;for(int i=0;i<4;i++){vec2 q=P.xz-uFeet[i].xy;sd*=1.-.85*uFeet[i].w*exp(-dot(q,q)/420.);}c*=sd;}
- else c=sk(s)*mix(.55,1.,smoothstep(0.,.16,s.y));
+ else c=sk(s)*mix(.55,1.,smoothstep(0.,.16,s.y+up*1.55));
  /* it opens from the middle, behind a burning edge; and stays quieter than the bodies in front of it */
- float e=length(s-vec2(0.,.3)),f=op*2.6;c*=smoothstep(f,f-.35,e);c+=vec3(1.5,1.3,1.1)*ln(e-f+.1,.06)*step(op,.97);gl_FragColor=vec4(max(c,0.)*.8,1.);}`;
+ float e=length(s-vec2(0.,.3)),f=op*2.6;c*=smoothstep(f,f-.35,e);c+=vec3(1.5,1.3,1.1)*ln(e-f+.1,.06)*step(op,.97);gl_FragColor=vec4(max(c,0.)*.8*dim,1.);}`;
 /** the place of one machine. The programs are few: one for each machine that is in the fight */
-const place = n => { let m = cast.get(n); if (!m) { m = new THREE.Mesh(plane, new THREE.ShaderMaterial({ depthWrite: false, vertexShader: DV, fragmentShader: DF(n), uniforms: { w: { value: 0 }, op: { value: 0 }, at: { value: V() }, fw: { value: V(-1, 0, 0) }, uFeet: U.uFeet } })); m.frustumCulled = false; m.visible = false; m.renderOrder = -20; scene.add(m); cast.set(n, m); } return m; };
+const place = n => { let m = cast.get(n); if (!m) { m = new THREE.Mesh(plane, new THREE.ShaderMaterial({ depthWrite: false, vertexShader: DV, fragmentShader: DF(n), uniforms: { dim: { value: 1 }, up: { value: 0 }, w: { value: 0 }, op: { value: 0 }, at: { value: V() }, fw: { value: V(-1, 0, 0) }, uFeet: U.uFeet } })); m.frustumCulled = false; m.visible = false; m.renderOrder = -20; scene.add(m); cast.set(n, m); } return m; };
 export const domain = {
-  on: false, m: null, hid: [],
-  open(n, at) { this.close(); this.m = place(n); const u = this.m.material.uniforms; u.w.value = u.op.value = 0; u.at.value.copy(at); this.m.visible = this.on = true; },
+  on: false, m: null, /* what it is centred on, when that is not the middle of the picture */ at: null, hid: [],
+  open(n, at) { this.close(); this.m = place(n); const u = this.m.material.uniforms; u.w.value = u.op.value = 0; u.dim.value = 1; u.up.value = 0; u.at.value.copy(at); this.m.visible = this.on = true; },
+  dim(k, up = 0) { const u = this.m.material.uniforms; u.up.value = up; u.dim.value = k; u.w.value = 1.4; u.op.value = 1; },
   /** the arena itself is left out while the place stands: this is the biggest picture of the fight and also its cheapest */
   hide(list) { for (const o of list) if (o.visible) { o.visible = false; this.hid.push(o); } },
-  update(dt) { if (!this.on) return; const u = this.m.material.uniforms; u.w.value += dt; u.op.value = 1 - Math.exp(-u.w.value * 7); if (u.op.value > .985) u.op.value = 1; const f = u.fw.value; camera.getWorldDirection(f).setY(0).normalize(); },
-  close() { if (this.m) this.m.visible = false; for (const o of this.hid) o.visible = true; this.hid.length = 0; this.on = false; this.m = null; },
+  update(dt) { if (!this.on) return; const u = this.m.material.uniforms; u.w.value += dt; if (u.op.value < 1) u.op.value = 1 - Math.exp(-u.w.value * 7); if (u.op.value > .985) u.op.value = 1; const f = u.fw.value; if (this.at) f.subVectors(this.at, camera.position).setY(0).normalize(); else camera.getWorldDirection(f).setY(0).normalize(); },
+  close() { this.at = null; if (this.m) this.m.visible = false; for (const o of this.hid) o.visible = true; this.hid.length = 0; this.on = false; this.m = null; },
 };
 /** everything the two that fight may ever draw is drawn once behind the curtain, so that no blow has to wait for its program */
 export const prime = names => { names.forEach(place); const L = scene.children.filter(m => m.isMesh && !m.visible); for (const m of L) m.visible = true; warmTarget(); for (const m of L) m.visible = false; };
