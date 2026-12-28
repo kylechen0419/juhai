@@ -12,14 +12,16 @@ export const softMin = (d, m, k) => -soft(-d, -m, k);
 export const ROOM = 209, EASE = 12, FLOOR = 7;
 
 // who is standing in the way this frame
-const who = [], fd = new Dyn(1.05, .8, 0, 6), ap = new Dyn(.8, 1, 0), bd = new Dyn(1.2, 1, 0, 40), ed = new Dyn(.6, 1, 0), od = new Dyn(1.1, 1, 0), cm = new Dyn(.22, 1, 0, 1); let n = 0, dt = 1 / 60, t = Math.random() * 90, rack = 0, fov0 = 50, sx0 = 0, sign = 0, fresh = true;
+const who = [], fd = new Dyn(1.05, .8, 0, 6), ap = new Dyn(.8, 1, 0), bd = new Dyn(1.2, 1, 0, 40), ed = new Dyn(.6, 1, 0), od = new Dyn(1.1, 1, 0), cm = new Dyn(.22, 1, 0, 1), rl = new Dyn(1.7, .62, .4); const P1 = V(), Q1 = new THREE.Quaternion(); let eT = 0, eD = 1, F1 = 50; let n = 0, dt = 1 / 60, t = Math.random() * 90, rack = 0, fov0 = 50, sx0 = 0, sign = 0, fresh = true;
 
-const w = (s, x, y, z) => x * noise1(t * .13 + s) + y * noise1(t * .37 + s * 1.7) + z * noise1(t * 1.05 + s * 2.3);
+const QT = new THREE.Quaternion(), w = (s, x, y, z) => x * noise1(t * .13 + s) + y * noise1(t * .37 + s * 1.7) + z * noise1(t * 1.05 + s * 2.3);
 export const lens = {
-  pos: P0, fov: 50, focus: 100, calm: 1, A: .004, band: 40, edge: 0,
+  pos: P0, fov: 50, focus: 100, calm: 1, A: .004, band: 40, edge: 0, roll: 0,
   tick(d) { dt = d; n = 0; }, body(T) { who[n++] = T; },
   /** a new shot: the focus starts wrong by k (1 = already right) and is pulled on to the subject */
-  cut(k = 1) { rack = k; sign = 0; fresh = true; },
+  cut(k = 1) { eT = 0; rack = k; sign = 0; fresh = true; },
+  /** the same shot carried on: from wherever the lens is now to wherever it is asked to be, along one curve, d seconds long */
+  ease(d = 1) { P1.copy(P0); Q1.copy(Q0); F1 = this.fov; eD = eT = d; sign = 0; fresh = true; },
   /** how open the lens is: A in heights of the picture at infinity, band the depth kept perfectly sharp either side of the subject, edge softness towards the corners */
   open(A, band, edge = 0) { this.A = A; this.band = band; this.edge = edge; },
   /** how far round a pivot a camera h away must go to stand inside the ring, 0 when it already does */
@@ -46,14 +48,15 @@ export const lens = {
     const s = cm.to(this.calm, dt), z1 = 1 / Math.max(4, X.subVectors(f, P0).length()) * 1000; if (rack) { fd.set(z1 * rack); ap.set(this.A); bd.set(this.band); ed.set(this.edge); rack = 0; }
     fd.to(z1, dt); fov += (-1.5 + .5 * noise1(t * .11 + 31)) * s * still + clamp((fd.x - z1) / z1, -.5, .5) * 2.4; this.fov = fov;
     const ty = Math.tan(fov * Math.PI / 360), dx = nx * ty * camera.aspect, dy = ny * ty; X.subVectors(at, P0); const l = X.length() || 1, pit = clamp(Math.asin(clamp(X.y / l * Math.sqrt(1 + dx * dx + dy * dy) / Math.sqrt(1 + dy * dy), -1, 1)) - Math.atan(dy), -1.5, 1.5);
-    E.set(pit, Math.atan2(-X.x, -X.z) + Math.atan2(dx, Math.cos(pit) - dy * Math.sin(pit)), 0); Q0.setFromEuler(E); camera.position.copy(P0); camera.quaternion.copy(Q0);
+    E.set(pit, Math.atan2(-X.x, -X.z) + Math.atan2(dx, Math.cos(pit) - dy * Math.sin(pit)), 0); Q0.setFromEuler(E);
+    if (eT > 0) { eT -= dt; const u = clamp(1 - eT / eD), e = u * u * u * (u * (u * 6 - 15) + 10); /* no corner in speed or in acceleration at either end */ P0.lerpVectors(P1, P0, e); this.free(P0); Q0.copy(QT.copy(Q1).slerp(Q0, e)); fov = this.fov = F1 + (fov - F1) * e; } camera.position.copy(P0); camera.quaternion.copy(Q0);
     if (Math.abs(fov0 - fov) > .002 || sx0 !== sx || camera.fov !== fov0) { fov0 = fov; sx0 = sx; camera.fov = fov; camera.updateProjectionMatrix(); camera.projectionMatrix.elements[8] = sx * 2; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert(); }
     // the plane of focus stands square to the lens: depth along the axis, not distance
     const o = optics, z = 1000 / Math.max(.4, fd.x), k = clamp(fwd.set(0, 0, -1).applyQuaternion(Q0).dot(X.subVectors(f, P0)) * z1 / 1000, .5, 1); this.focus = o.zf = z * k; o.A = ap.to(this.A, dt); o.band = bd.to(this.band, dt); o.edge = ed.to(this.edge, dt);
   },
   /** laid over the shot just before it is drawn, always from the shot itself, so that nothing adds up. Three slow bands, turning far more than travelling, and measured against the angle of view so a long lens does not exaggerate it */
   hold(d) {
-    camera.position.copy(P0); camera.quaternion.copy(Q0); t += d; const k = still * Math.min(1, cfg.shake) * (.4 + .6 * cm.x); if (!k) return; const a = k * this.fov / 54 * .01745;
+    camera.position.copy(P0); camera.quaternion.copy(Q0); t += d; { const r = rl.to(this.roll * Math.min(1, cfg.shake + .4), d); if (Math.abs(r) > 1e-4) camera.rotateZ(r); } const k = still * Math.min(1, cfg.shake) * (.4 + .6 * cm.x); if (!k) return; const a = k * this.fov / 54 * .01745;
     const tr = Math.min(this.focus, 260) * .0024 * k; X.set(1, 0, 0).applyQuaternion(Q0); Y.set(0, 1, 0).applyQuaternion(Q0); camera.position.addScaledVector(X, tr * w(11, 1, .3, 0)).addScaledVector(Y, tr * (.6 * w(47, 1, .3, 0) + .3 * Math.sin(t * .23 * TAU)));
     camera.rotateY(a * w(83, .17, .075, .02)); camera.rotateX(a * w(131, .14, .065, .022)); camera.rotateZ(a * w(173, .1, .035, 0));
   },

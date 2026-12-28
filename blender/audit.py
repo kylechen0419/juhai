@@ -7,12 +7,12 @@ BONES = 'pelvis torso head thighL thighR shinL shinR footL footR uarmL uarmR far
 h = np.hypot
 def rules(n, p, m, x, y, z):       # the same areas as EXTRA in js/core.js
     a = abs(x); T, P = p == 'torso', p == 'pelvis'; F = np.zeros(len(x), bool)
-    if n == 'sun': return {'背環': (h(x, y - 99.5) > 21) & (z < -9) if T else F}
-    if n == 'king': return {'奇點環': (h(x, y - 111) > 23) & (z < -9) & (y > 72) if T else F}
+    if n == 'sun': return {'背環': (h(x, y - 101.5) > 21) & (z < -9) if T else F}
+    if n == 'king': return {'奇點環': (h(x, y - 109.7) > 24.5) & (z < -9) if T else F}
     if n == 'moth': return {k: (z < -8.5) & (a > 7) & (x * s > 0) if T else F for k, s in (('左翼', 1), ('右翼', -1))}
     if n == 'phoenix': return {**{k: (z < -9) & (a > 11.5) & (x * s > 0) if T else F for k, s in (('左翼', 1), ('右翼', -1))}, '尾翼': z < -10 if P else F}
     if n == 'asura': r = h(x, y - 98); o = (z <= -4.5) & (r >= 14) & (y >= 84) & ~((r < 21.8) & (m in ('glow', 'night', 'gold'))) if T else F; return {'左副臂': o & (x > 0), '右副臂': o & (x < 0)}
-    if n == 'dragon': u = a - (104 - y) * .36; o = (z < -10.5) & (u > 10.5) if T else F; return {**{f'浮刃{i + 1}': o & ((u > 19) == (i > 1)) & (x * (1 - 2 * (i % 2)) > 0) for i in range(4)}, '尾': z < -9 if P else F}
+    if n == 'dragon': u = a - (104 - y) * .32; o = (z < -10.5) & (u > 14) if T else F; return {**{f'浮刃{i + 1}': o & (((u > 21.5) & (y < 112)) == (i > 1)) & (x * (1 - 2 * (i % 2)) > 0) for i in range(4)}, '尾': z < -9 if P else F}
     if n == 'lion': return {'尾': z < -11 if P else F}
     if n == 'abyss': return {'軟管': (z < -9) & (y < 90) if T and m in ('hose', 'hosefit', 'plasma') else F}
     return {}

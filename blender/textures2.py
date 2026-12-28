@@ -33,9 +33,9 @@ for i in range(-9, 10):
     k = np.sqrt(1 - (i / 9.5) ** 2); weld[(760 + i) % N, :] = np.maximum(weld[(760 + i) % N, :], k * (.6 + .4 * np.roll(bead, abs(i))))
 holes = circ([(40 + i * 96, 414) for i in range(3)] + [(340 + i * 128, 414) for i in range(6)] + [(646, 40 + i * 100) for i in range(4)] + [(270, 440 + i * 116) for i in range(3)], 11); rim = circ([(40 + i * 96, 414) for i in range(3)] + [(340 + i * 128, 414) for i in range(6)] + [(646, 40 + i * 100) for i in range(4)] + [(270, 440 + i * 116) for i in range(3)], 16) - holes
 heat = np.exp(-((yy - 760) / 46.) ** 2); near = np.clip(blur((seam * 255).astype('u1'), 7) * -1 + 1, 0, 1); rubbed = ss(.05, .3, near) * ss(.42, .6, mid) * seam; dirt = ss(.5, .8, big * .6 + mid * .5)
-c = G3(.70 + (brush - .5) * .26 + (brush2 - .5) * .18 + (big - .5) * .16)
-c = mix(c, [.44, .37, .36], heat * .5); c = mix(c, [.40, .46, .60], np.exp(-((np.abs(yy - 760) - 40) / 14.) ** 2) * .45); c = mix(c, [.24, .22, .20], dirt * .42); c = mix(c, [.97, .97, .95], np.clip(rubbed * .7 + hair * .35 + gouge * .75 + rim * .5, 0, 1)); c = c * (.22 + .78 * seam)[..., None] * (1 - holes * .82)[..., None] * (1 - weld * .12)[..., None]
-save('metal_c', c); save('metal_n', normal(seam * 2.4 - holes * 3 + rim * .6 + weld * 3 + brush * .9 - gouge * 1.8 - hair * .5 + mid * .8, 1.05), 90)
+c = G3(.76 + (brush - .5) * .12 + (brush2 - .5) * .07 + (big - .5) * .12)
+c = mix(c, [.44, .37, .36], heat * .5); c = mix(c, [.40, .46, .60], np.exp(-((np.abs(yy - 760) - 40) / 14.) ** 2) * .45); c = mix(c, [.24, .22, .20], dirt * .24); c = mix(c, [.97, .97, .95], np.clip(rubbed * .45 + hair * .16 + gouge * .25 + rim * .5, 0, 1)); c = c * (.22 + .78 * seam)[..., None] * (1 - holes * .82)[..., None] * (1 - weld * .12)[..., None]
+save('metal_c', c); save('metal_n', normal(seam * 2.4 - holes * 3 + rim * .6 + weld * 2 + brush * .4 - gouge * .7 - hair * .2 + mid * .5, 1.05), 90)
 save('metal_r', np.dstack([seam * .5 + .5, np.clip(.40 + (brush - .5) * .42 + (mid - .5) * .34 + dirt * .28 - rubbed * .18 - gouge * .12, .16, 1), np.clip(.96 - dirt * .42, 0, 1)]))
 
 # ---- bronze: tread plate and grille
@@ -49,15 +49,23 @@ c = np.where(hzb[..., None], mix(np.where(hz[..., None], np.array([.92, .66, .08
 save('bronze_c', c); save('bronze_n', normal(h * 5 + mid * 1.2 - gouge * 1.2 + edge * 1.4, 1), 90)
 save('bronze_r', np.dstack([np.where(band, .4 + .6 * gr, 1), np.clip(.62 - tr * worn * .3 + (mid - .5) * .36, .2, 1), np.where(hzb, .2 + worn * .6, np.where(band, .55 + .4 * gr, .92))]))
 
-# ---- patina: paint over primer over steel
-w = 16; ov = ((xx // w + yy // w) % 4) < 2; fx, fy = (xx % w) / w - .5, (yy % w) / w - .5; weave = np.where(ov, np.cos(fx * np.pi), np.cos(fy * np.pi)) * np.where(ov, 1, .82)
-spot = noise(1.5, 91, lo=9); where = ss(.52, .7, noise(2.6, 92, lo=2)); c1 = ss(.64, .67, spot + where * .13); c2 = ss(.69, .72, spot + where * .13); c1 = np.maximum(c1, ss(.35, .6, gouge) * .9); c2 = np.maximum(c2, ss(.6, .85, gouge) * .9); grime = ss(.45, .85, stretch(noise(1.2, 93, lo=5), 110, 0) * .6 + big * .45); swirl = hair
-c = G3(.80 + (weave - .6) * .035 + (mid - .5) * .10 + (fine - .5) * .05 + (big - .5) * .10); c = mix(c, [.36, .33, .30], grime * .34); c = mix(c, [.94, .94, .94], swirl * .22); c = mix(c, [.24, .23, .23], c1 * .85); c = mix(c, [.80, .79, .77], c2 * .9)
-save('patina_c', c); save('patina_n', normal(weave * .2 - c1 * 1.3 - c2 * .7 + fine * .5 + mid * .4 - gouge * .8, 1), 90)
-save('patina_r', np.dstack([np.ones((N, N)), np.clip(.50 + (weave - .6) * .08 + (mid - .5) * .30 + grime * .28 - swirl * .1 + c1 * .22 - c2 * .3, .18, 1), np.clip(.12 + c2 * .85 + c1 * .25, 0, 1)]))
+# ---- shared by the two paints: thin panel joints with 45 degree steps, a few fasteners, almost no scratches
+def joints(seed, k):
+    r = np.random.default_rng(seed); im = Image.new('L', (N, N), 0); d = ImageDraw.Draw(im)
+    for i in range(k):
+        x, y = (int(v) // 32 * 32 for v in r.integers(0, N, 2)); a, b, e = (int(v) // 16 * 16 for v in (r.integers(150, 520), r.integers(70, 330), r.integers(24, 60))); s1, s2 = r.choice((-1, 1)), r.choice((-1, 1)); P = [(x, y), (x + s1 * a, y), (x + s1 * (a + e), y + s2 * e), (x + s1 * (a + e), y + s2 * (e + b))]
+        for ox in (-N, 0, N):
+            for oy in (-N, 0, N): d.line([(px + ox, py + oy) for px, py in P], fill=255, width=3)
+    return np.asarray(im) / 255.
+hair2 = blur(lines(90, 16, 20, 110, .5, .9), .5); nick = blur(lines(9, 15, 30, 150, .7, .5, 2), .7)
+# ---- patina: satin race paint over primer over steel
+spot = noise(1.5, 91, lo=9); where = ss(.6, .8, noise(2.6, 92, lo=2)); c1 = ss(.74, .77, spot + where * .13); c2 = ss(.79, .82, spot + where * .13); c1 = np.maximum(c1, ss(.4, .7, nick) * .7); grime = ss(.55, .95, stretch(noise(1.2, 93, lo=5), 110, 0) * .6 + big * .45)
+jn = joints(41, 7); jb = blur((jn * 255).astype('u1'), 5); fs = circ([(150, 200), (150, 640), (700, 330), (870, 880), (420, 900)], 6)
+c = G3(.86 + (mid - .5) * .05 + (fine - .5) * .03 + (big - .5) * .07); c = mix(c, [.42, .39, .36], grime * .2 + jb * .3); c = mix(c, [.96, .96, .96], hair2 * .12); c = mix(c, [.24, .23, .23], c1 * .8); c = mix(c, [.80, .79, .77], c2 * .9); c = mix(c, [.13, .13, .14], jn * .85); c = mix(c, [.5, .5, .5], fs * .5)
+save('patina_c', c); save('patina_n', normal(-c1 * 1.1 - c2 * .6 + fine * .35 + mid * .3 - jn * 2.2 + fs * 1.4 - nick * .5, 1), 90)
+save('patina_r', np.dstack([1 - jn * .5, np.clip(.40 + (mid - .5) * .26 + (big - .5) * .2 + grime * .28 - hair2 * .08 + c1 * .22 - c2 * .2 + jn * .3, .18, 1), np.clip(.12 + c2 * .85 + c1 * .25, 0, 1)]))
 
-# ---- bone: ceramic white coat
-peel = noise(.9, 101, lo=26); rv = [(64 + i * 128, 150) for i in range(8)] + [(64 + i * 128, 670) for i in range(8)]; riv = circ(rv, 9); ring = circ(rv, 13) - riv; sm = np.ones((N, N)); sm[120:123] = 0; sm[700:703] = 0; sm[123:700, 510:513] = 0
-run = sum(np.roll(riv + ring, i, 0) * np.exp(-i / 60.) for i in range(4, 200, 2)) / 9; oil = ss(.5, .85, stretch(noise(1.3, 102, lo=6), 130, 0) * .65 + noise(2.4, 103, lo=2) * .45); ch = ss(.735, .755, noise(1.6, 104, lo=6) + ss(.55, .7, noise(2.6, 105, lo=2)) * .1)
-c = np.ones((N, N, 1)) * np.array([.86, .865, .87]) + ((mid - .5) * .10 + (big - .5) * .08)[..., None]; c = mix(c, [.42, .38, .33], np.clip(oil * .42 + run * .55, 0, .75)); c = mix(c, [.20, .19, .19], np.maximum(ch * .9, ss(.45, .7, gouge) * .75)); c = mix(c, [.5, .5, .5], hair * .22); c = mix(c, [.62, .62, .62], riv * .6); c = c * (.25 + .75 * sm)[..., None] * (1 - ring * .5)[..., None]
-save('bone_c', c); save('bone_n', normal(sm * 1.8 + riv * 2 - ring * .8 + peel * .5 - ch * 1.2 - gouge + mid * .4, 1), 88)
+# ---- bone: gloss white coat
+peel = noise(.9, 101, lo=26); jn = joints(43, 6); jb = blur((jn * 255).astype('u1'), 6); fs = circ([(210, 120), (210, 560), (760, 250), (900, 700), (480, 860)], 6); oil = ss(.62, .95, stretch(noise(1.3, 102, lo=6), 130, 0) * .65 + noise(2.4, 103, lo=2) * .45); ch = ss(.8, .82, noise(1.6, 104, lo=6) + ss(.6, .75, noise(2.6, 105, lo=2)) * .1)
+c = np.ones((N, N, 1)) * np.array([.89, .895, .905]) + ((mid - .5) * .045 + (big - .5) * .06)[..., None]; c = mix(c, [.46, .43, .40], np.clip(oil * .2 + jb * .28, 0, .6)); c = mix(c, [.22, .22, .23], np.maximum(ch * .8, ss(.5, .8, nick) * .5)); c = mix(c, [.55, .55, .56], hair2 * .12); c = mix(c, [.16, .165, .18], jn * .8); c = mix(c, [.5, .5, .52], fs * .6)
+save('bone_c', c); save('bone_n', normal(-jn * 2.2 + fs * 1.4 + peel * .25 - ch - nick * .5 + mid * .25, 1), 88)

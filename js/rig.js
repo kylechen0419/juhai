@@ -7,12 +7,15 @@ export class Rig {
   constructor(name, scale = 1) {
     const P = this.P = protos[name]; this.name = name; this.scale = scale; this.root = new THREE.Group(); this.root.scale.setScalar(scale); this.b = {}; const bones = [], inv = [];
     for (const n of P.order) { const p = P.parts[n], o = this.b[n] = new THREE.Bone(); o.name = n; const par = p.parent ? P.parts[p.parent] : null; o.position.copy(p.pivot); if (par) { o.position.sub(par.pivot); this.b[p.parent].add(o); } else this.root.add(o); o.rest = o.position.clone(); bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-p.pivot.x, -p.pivot.y, -p.pivot.z)); }
-    this.uHurt = { value: 0 }; this.uHit = { value: 0 }; this.mat = paint(); { const u = this.uPh = { value: new THREE.Vector2(Math.random() * 40, .8 + Math.random() * .4) }, ob = this.mat.onBeforeCompile; this.mat.onBeforeCompile = s => { ob(s); s.uniforms.uPh = u; s.uniforms.uHurt = this.uHurt; s.uniforms.uHit = this.uHit; s.uniforms.uT2 = U.uT; }; } this.mat.defines = { ...this.mat.defines, RIM: 1 }; this.mesh = new THREE.SkinnedMesh(P.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.onBeforeShadow = () => this.mesh.geometry.setDrawRange(0, this.mesh.geometry === P.lod ? P.castL : P.cast); this.mesh.onAfterShadow = () => this.mesh.geometry.setDrawRange(0, Infinity); /* the lake's copy (layer 1 only) goes without the small ornament too */ this.mesh.onBeforeRender = (r, sc, cam) => { if (cam.layers.mask === 2) this.mesh.geometry.setDrawRange(0, this.mesh.geometry === P.lod ? P.castL : P.cast); }; this.mesh.onAfterRender = () => this.mesh.geometry.setDrawRange(0, Infinity); casts(this.mesh).receiveShadow = true; this.root.add(this.mesh); this.mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); this.mesh.layers.enable(1); this.mesh.bindMode = 'detached'; this.mesh.bindMatrix.identity(); this.mesh.bindMatrixInverse.identity(); scene.add(this.root);
+    this.uHurt = { value: 0 }; /* light along the outline: what a hand may touch, what is about to strike, what is ready */ this.uAura = { value: new THREE.Vector4(1, .8, .5, 0) }; this.uHit = { value: 0 }; this.uHitC = { value: new THREE.Vector3(1, .8, .5) }; this.mat = paint(); { const u = this.uPh = { value: new THREE.Vector2(Math.random() * 40, .8 + Math.random() * .4) }, ob = this.mat.onBeforeCompile; this.mat.onBeforeCompile = s => { ob(s); s.uniforms.uPh = u; s.uniforms.uHurt = this.uHurt; s.uniforms.uAura = this.uAura; s.uniforms.uHit = this.uHit; s.uniforms.uHitC = this.uHitC; s.uniforms.uT2 = U.uT; }; } this.mat.defines = { ...this.mat.defines, RIM: 1 }; this.mesh = new THREE.SkinnedMesh(P.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.onBeforeShadow = () => this.light(); this.mesh.onAfterShadow = () => this.whole(); /* the lake's copy (layer 1 only) goes without the small ornament too */ this.mesh.onBeforeRender = (r, sc, cam) => { if (cam.layers.mask === 2) this.light(); }; this.mesh.onAfterRender = () => this.whole(); casts(this.mesh).receiveShadow = true; this.root.add(this.mesh); this.mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); this.mesh.layers.enable(1); this.mesh.bindMode = 'detached'; this.mesh.bindMatrix.identity(); this.mesh.bindMatrixInverse.identity(); scene.add(this.root);
     // detached: bones already carry the world transform, so the mesh itself must not add another
     this.root.remove(this.mesh); scene.add(this.mesh);
   }
   get p() { return this.root.position; }
   show(v) { this.root.visible = this.mesh.visible = v; }
+  /** shadows and the reflection make do with the big plates */
+  light() { const G = this.mesh.geometry, P = this.P; if (G === P.lod) G.setDrawRange(0, P.castL); else G.setDrawRange(P.low[0], P.low[1]); }
+  whole() { const G = this.mesh.geometry; G.setDrawRange(0, G === this.P.lod ? Infinity : this.P.full); }
   /** near: every rivet. Otherwise the light skin */
   near(v) { const G = v || !this.P.lod ? this.P.geo : this.P.lod; if (this.mesh.geometry !== G) this.mesh.geometry = G; }
   glow(k) { this.mat.emissive.setScalar(k); }
@@ -24,7 +27,7 @@ export class Rig {
 const Z3 = [0, 0, 0], KEYS = { t: 'torso', p: 'pelvis', n: 'head', u: 'uarmR', f: 'farmR', h: 'handR', U: 'uarmL', F: 'farmL', H: 'handL' };
 export const POSE = {
   idle: { t: [.04, -.12, 0], n: [.02, .1, 0], u: [.12, 0, -.24], f: [-.62, 0, .1], h: [.5, 0, 0], U: [.05, 0, .26], F: [-.42, 0, -.1], H: [0, 0, 0], d: 1.6 },
-  fight: { t: [.12, -.34, 0], n: [-.06, .3, 0], u: [-.35, 0, -.5], f: [-1.15, 0, .25], h: [.55, .5, 0], U: [-.5, 0, .4], F: [-1.25, 0, -.35], H: [0, 0, 0], d: 6.5 },
+  fight: { t: [.05, -.34, 0], n: [-.02, .3, 0], u: [-.35, 0, -.5], f: [-1.15, 0, .25], h: [.55, .5, 0], U: [-.5, 0, .4], F: [-1.25, 0, -.35], H: [0, 0, 0], d: 4 },
   guard: { t: [.1, .28, 0], n: [.05, -.2, 0], u: [-1.05, .7, -.1], f: [-1.35, 0, .3], h: [.05, 1.25, .35], U: [-1.2, -.3, .15], F: [-1.2, 0, -.6], H: [0, 0, 0], d: 11 },
   kneel: { t: [.55, .1, .05], n: [.35, .1, 0], u: [-.1, 0, -.35], f: [-.5, 0, 0], h: [.4, 0, 0], U: [-.7, 0, .3], F: [-.6, 0, 0], H: [0, 0, 0], d: 25, g: 0 },
   clinch: { t: [.24, -.1, 0], n: [.12, .1, 0], u: [-1.35, .3, -.35], f: [-.55, 0, .3], h: [-.6, .9, 0], U: [-1.5, -.2, .3], F: [-.35, 0, -.3], H: [0, 0, 0], d: 13, g: 0 },
@@ -81,14 +84,14 @@ export const addMoves = o => { for (const k in o) { const h = o[k].hit; for (con
 const o0 = { m: 1, w: 1, z: 5, heel: 0, toe: .12, pace: 1, lift: 1 };
 export const FRAME = {
   sun: { ...o0, add: { t: [-.05, .06, 0], n: [.02, -.04, 0], U: [.35, 0, .12], F: [.45, 0, 0], d: -1.5 } },
-  bone: { ...o0, m: 1.22, w: 1.3, z: 4, toe: .26, pace: 1.14, lift: .8, add: { t: [.17, .1, 0], n: [-.17, -.06, 0], u: [.12, 0, -.2], f: [.4, 0, 0], U: [.2, 0, .24], F: [.5, 0, 0], d: 3 } },
+  bone: { ...o0, m: 1.22, w: 1.16, z: 4, toe: .26, pace: 1.14, lift: .8, add: { t: [.05, .1, 0], n: [-.06, -.06, 0], u: [.12, 0, -.2], f: [.4, 0, 0], U: [.2, 0, .24], F: [.5, 0, 0], d: 1.5 } },
   dragon: { ...o0, m: .88, w: .84, z: 9, heel: .16, toe: .05, pace: .9, lift: 1.15, add: { t: [.05, -.3, .03], n: [-.04, .28, 0], u: [.1, 0, -.12], U: [-.2, 0, .12], F: [.25, 0, 0], d: 2.5 } },
   king: { ...o0, m: 1.05, w: .76, z: 3, toe: .08, pace: 1.12, lift: .85, add: { t: [-.14, .16, 0], n: [.02, -.14, 0], u: [.34, 0, .18], f: [.65, 0, -.1], U: [.62, 0, -.12], F: [.8, 0, .2], d: -4.5 } },
-  flame: { ...o0, m: 1.14, w: 1.26, z: 6, toe: .22, pace: .96, lift: 1.1, add: { t: [.2, .14, -.1], n: [-.16, -.1, .06], u: [.42, 0, -.12], f: [.62, 0, 0], U: [.1, 0, .2], F: [-.15, 0, 0], d: 3.5 } },
-  lion: { ...o0, m: 1.04, w: 1.38, z: 9, heel: .3, toe: .2, pace: .84, lift: 1.3, add: { t: [.36, .08, 0], n: [-.36, -.06, 0], u: [.1, 0, -.42], f: [.15, 0, 0], U: [-.05, 0, .5], F: [.1, 0, 0], d: 8 } },
+  flame: { ...o0, m: 1.14, w: 1.26, z: 6, toe: .22, pace: .96, lift: 1.1, add: { t: [.08, .14, -.06], n: [-.07, -.1, .04], u: [.42, 0, -.12], f: [.62, 0, 0], U: [.1, 0, .2], F: [-.15, 0, 0], d: 1.5 } },
+  lion: { ...o0, m: 1.04, w: 1.22, z: 9, heel: .3, toe: .2, pace: .84, lift: 1.3, add: { t: [.17, .08, 0], n: [-.18, -.06, 0], u: [.1, 0, -.42], f: [.15, 0, 0], U: [-.05, 0, .5], F: [.1, 0, 0], d: 4 } },
   moth: { ...o0, m: .7, w: .72, z: 4, heel: .26, toe: .04, pace: .82, lift: 1.25, add: { t: [-.12, .1, 0], n: [.1, -.08, 0], u: [.05, 0, -.34], f: [.55, 0, 0], U: [.1, 0, .5], F: [.7, 0, 0], d: -5 } },
   mount: { ...o0, m: 1.6, w: 1.24, z: 3, toe: .3, pace: 1.26, lift: .7, add: { t: [.08, .2, 0], n: [-.06, -.18, 0], u: [.3, 0, -.16], f: [.5, 0, 0], U: [.3, 0, .3], F: [.55, 0, 0], d: -1 } },
-  abyss: { ...o0, m: 1.2, w: 1.16, z: 6, toe: .28, pace: 1.1, lift: .85, add: { t: [.3, -.08, .04], n: [-.32, .08, 0], u: [.25, 0, -.18], f: [.45, 0, 0], U: [.3, 0, .26], F: [.35, 0, 0], d: 3 } },
+  abyss: { ...o0, m: 1.2, w: 1.16, z: 6, toe: .28, pace: 1.1, lift: .85, add: { t: [.1, -.08, .03], n: [-.12, .08, 0], u: [.25, 0, -.18], f: [.45, 0, 0], U: [.3, 0, .26], F: [.35, 0, 0], d: 1.5 } },
   sakura: { ...o0, m: .9, w: .94, z: 10, toe: .16, pace: .94, lift: .9, add: { t: [.08, -.5, 0], n: [-.08, .5, 0], u: [.42, 0, .1], f: [.35, 0, 0], U: [.15, 0, .02], F: [.2, 0, 0], d: 4 } },
   phoenix: { ...o0, m: .86, w: .78, z: 7, heel: .22, toe: .06, pace: .88, lift: 1.25, add: { t: [-.06, .42, 0], n: [.06, -.38, 0], u: [.05, 0, -.3], f: [.3, 0, 0], U: [-.1, 0, .62], F: [.6, 0, 0], d: -1 } },
   asura: { ...o0, m: 1.12, w: 1.22, z: 4, toe: .24, pace: 1.02, add: { t: [-.02, .32, 0], n: [0, -.28, 0], u: [.1, 0, -.2], U: [.1, 0, .24], d: 1.5 } },
@@ -112,11 +115,15 @@ function chase(C, W, A, E, F, r, k, f, q, h, inv, dt, moving, own) {
 /** how the extras stir by themselves: sweep, lift, beats (rad/s) */
 const LIVE = { sun: [0, 0, 1], king: [0, 0, 1], moth: [.2, .1, 2.4], phoenix: [.12, .09, 1.7], asura: [.05, .05, 1.1], dragon: [.05, 0, .9], lion: [0, 0, 1], abyss: [.05, 0, .8] };
 const P0f = POSE.fight, dead = s => s === 'dead' || s === 'kneel' || s === 'clinch';
+/** 揮擊過衝: how far past its mark a blow swings (speed added per radian travelled, and the most any joint gets) */
+export const SNAP = { k: 9, max: 15 };
+/** 對峙站姿: a machine this heavy stands like a tower. beats a second, how deep the knees give, how far the weight rocks */
+export const SPRINGY = { hz: .26, deep: .45, rock: .12 };
 export class Titan extends Rig {
   constructor(name, scale = 1, solid = true) {
     super(name, scale); const P = this.P, S = scale; this.yaw = 0; this.v = V(); this.cur = Float32Array.from(POSE.idle); this.cv = new Float32Array(NJ); this.hs = { x: 0, v: 0 }; this.sway = new Spring3(); const F = this.F = FRAME[name] || o0; this.mass = F.m; const q = this.wm = 1 / Math.sqrt(F.m); this.ph = Math.random() * 200; this.bp = Math.random(); this.effort = 0; 
     this.shift = new Dyn(.4 * q, .72, -.5); this.gx = new Dyn(1.7 * q, .6, .4); this.gy2 = new Dyn(1.5 * q, .66, .4); this.bx = new Dyn(.62 * q, .8, 0); this.wT = Math.random() * 5; this.gT = Math.random() * 3; this.fT = 3 + Math.random() * 8; this.wx = this.ax = this.ay = 0;
-    this.vs = new Spring3(); this.tl = new Spring3(); this.fx = new Spring3(); this.gd = new Dyn(1, .9, 0); this.ln = new Dyn(.75 * q, .55, 0); this.yv = 0; this.turned = false; this.vy = 0; this.tv = 0; this.shiver = 0; this.flip = 1; this.uSway = { value: new THREE.Vector4() }; this.uEx = { value: new THREE.Vector4() }; this.uHide = { value: new THREE.Vector4(1, 1, 1, 1) }; this.flutter = 0; this.frozen = false; const ob = this.mat.onBeforeCompile; this.mat.onBeforeCompile = s => { ob(s); s.uniforms.uSway = this.uSway; s.uniforms.uEx = this.uEx; s.uniforms.uHide = this.uHide; s.uniforms.uExC = { value: P.disc }; }; this.stance = 'idle'; this.move = null; this.y = 0; this.hop = 0; this.extra = V(); this.time = Math.random() * 9; this.speed = 1; this.lookYaw = 0; this.lookPitch = 0;
+    this.face = 0; this.open = new Dyn(1.9, .95, 0); this.vs = new Spring3(); this.tl = new Spring3(); this.fx = new Spring3(); this.gd = new Dyn(1, .9, 0); this.ln = new Dyn(.75 * q, .55, 0); this.yv = 0; this.turned = false; this.vy = 0; this.tv = 0; this.shiver = 0; this.flip = 1; this.uSway = { value: new THREE.Vector4() }; this.uEx = { value: new THREE.Vector4() }; this.uHide = { value: new THREE.Vector4(1, 1, 1, 1) }; this.flutter = 0; this.frozen = false; const ob = this.mat.onBeforeCompile; this.mat.onBeforeCompile = s => { ob(s); s.uniforms.uSway = this.uSway; s.uniforms.uEx = this.uEx; s.uniforms.uHide = this.uHide; s.uniforms.uExC = { value: P.disc }; }; this.stance = 'idle'; this.move = null; this.y = 0; this.hop = 0; this.extra = V(); this.time = Math.random() * 9; this.speed = 1; this.lookYaw = 0; this.lookPitch = 0;
     const L = n => P.parts[n].pivot; this.legs = ['L', 'R'].map((s, i) => { const h = L('thigh' + s), k = L('shin' + s), f = L('foot' + s), x = i ? -1 : 1; return { s, nt: 'thigh' + s, ns: 'shin' + s, nf: 'foot' + s, x, h: h.clone(), a: k.clone().sub(h), b: f.clone().sub(k), la: k.distanceTo(h), lb: f.distanceTo(k), ank: f.y, p: V(), k: V(), from: V(), to: V(), t: 1, T: 1, home: x * (Math.abs(h.x) + 3) * F.w, z: x * F.z, pitch: 0, sp: 0, yaw: 0, y0: 0, ph: new Dyn(2.4, .6, 0), ox: 0, oz: 0, up: null }; }); this.next = 0; this.legK = (this.legs[0].la + this.legs[0].lb) / 51; this.armK = L('uarmR').distanceTo(L('handR'));
     let tip = V(0, 0, 10); const A = P.geo.attributes.position.array, I = P.geo.index.array, hp = L('handR'); for (const [st, n] of P.ranges.handR) for (let i = st; i < st + n; i++) { const j = I[i] * 3; if (A[j + 2] - hp.z > tip.z) tip.set(A[j] - hp.x, A[j + 1] - hp.y, A[j + 2] - hp.z); } this.tip = tip; this.hilt = V(tip.x * .3 + .6, -5, tip.z * .3); this.reach = (this.armK + tip.z) * S;
     this.hipY = P.parts.pelvis.pivot.y; this.grip = GRIP[name] || 0; this.dual = name === 'flame' || name === 'lion'; this.edge = 'handR'; this.fresh = 0; this.hurt = 0; this.pts = {}; for (const q of P.data.pts) (this.pts[q.k] ||= []).push({ part: q.p, c: V(...q.c) }); this.bodies = P.order.map(n => { const bv = partBVH(P, n); const b = new Body(bv, { kind: 'titan', owner: this, part: n }); b.ghost = !solid; b.on = bv.n > 0; return b; });
@@ -133,7 +140,7 @@ export class Titan extends Rig {
   /** how fast a move runs through its own score just now. Yours: a short wind-up, a blow, a breath in which it stays stretched out, and home.
       Theirs: quickly up into the wind-up, held there so that it can be read, then let go all at once; in all it takes as long as it always did */
   rate(m) {
-    const t = m.t; if (m.up) return t < m.ct ? m.up : t < m.m.hit[1] ? m.mid : t < m.m.hit[1] + .1 ? .8 : 1.3;
+    const t = m.t; if (m.up) return t < m.ct ? m.up : t < m.m.hit[1] ? m.mid : t < m.m.hit[1] + .08 ? .85 : 1.45;
     if (m.ct) { const a = Math.min(m.m.k[0][0], m.ct * .6), h = a + (m.ct - a) * .3; return t < a ? a / (m.ct * .36) : t < h ? (h - a) / (m.ct * .42) : t < m.ct ? (m.ct - h) / (m.ct * .22) : 1.1; } return 1;
   }
   /** moved in an instant: the feet are already where they belong, the pose stays */
@@ -165,6 +172,8 @@ export class Titan extends Rig {
     const Ts = clamp(36 / (sp + 8) * lerp(1, .6, clamp((sp - 16) / 24)), .27, 2.2) * this.F.pace * Math.sqrt(S) * (S < 1 ? 1.5 : 1), g = this.gy ?? phys.ground(this.p.x, this.p.z);
     if (this.uHurt.value !== this.hurt) this.uHurt.value += (this.hurt - this.uHurt.value) * Math.min(1, dt * 5);
     this.steps(dt);
+    /* 急停: a run that ends plants the hind foot hard and sinks into the knees, nobody glides to a halt */
+    if (dt && !this.move && !air && this.stance !== 'idle') { if (sp > 20) this.ran = .16; else if (this.ran > 0 && (this.ran -= dt) && sp < 11) { this.ran = 0; const l = this.legs[this.next]; if (!l.up) { l.t = 0; l.T = .15; l.y0 = l.yaw; l.from.copy(l.p); l.hard = true; } this.hv = (this.hv || 0) - 15; this.cv[0] += 1.3; } }
     for (let i = 0; i < 2; i++) { const l = this.legs[i];
       if (l.up) { this.lift(l, dt); if (air) l.air = true; continue; }
       if (air) { this.foot(l, l.p); l.p.y = g + Y + (i ? 5 : 1) * S; l.t = 1; l.pitch = l.ph.to(.55, dt); l.yaw = this.yaw; l.air = true; continue; }
@@ -177,7 +186,10 @@ export class Titan extends Rig {
     // key poses are only targets: each joint chases its own with a spring. The target is read slightly ahead (the lag of that spring is 2z/w),
     // so the blade still arrives inside the window in which it cuts, while hands and head keep a little of their delay
     const m = this.move, C = this.cur, W = this.cv, B = this.b; let K, mt = 0;
-    let msp = m ? m.sp : 1; if (m) { msp *= this.rate(m); m.t += dt * msp; mt = m.t; K = m.m.k; m.cb?.(m, this); if (m.t >= m.m.len && this.move === m) { this.move = null; m.end?.(); } }
+    let msp = m ? m.sp : 1; if (m) { msp *= this.rate(m); m.t += dt * msp; mt = m.t; K = m.m.k; m.cb?.(m, this);
+      /* the blow does not stop at its mark: every joint is let go with some of its speed left, swings past and is pulled back by its own spring */
+      if (m.m.hit && !m.ov && m.t >= m.m.hit[1] && !m.sk) { m.ov = 1; let i = 0; while (i < K.length - 1 && K[i][0] < m.m.hit[1] - .06) i++; const E = K[i][1], A = i ? K[i - 1][1] : m.from; for (let j = 0; j < 24; j++) W[j] += clamp((E[j] - A[j]) * SNAP.k, -SNAP.max, SNAP.max); }
+      if (m.t >= m.m.len && this.move === m) { this.move = null; m.end?.(); } }
     if (!this.move) { if (Math.abs(C[27]) > 3.2) C[27] -= TAU * Math.round(C[27] / TAU); if (Math.abs(C[16]) > 3.2) C[16] -= TAU * Math.round(C[16] / TAU); if (Math.abs(C[29]) > 3.2 && this.P.disc !== 100) C[29] -= TAU * Math.round(C[29] / TAU); } const st = this.stance, rest = POSE[st] || POSE.idle, fast = m ? 2.1 * Math.max(1, msp) : (QUICK[st] || .62) * this.wm, FF = this.F.f, own = FF && !dead(st) ? st === 'fight' ? 1 : st === 'idle' ? .45 : .3 : 0;
     for (let j = 0; j < 13; j++) {
       const w = SW[j] * fast, z = SZ[j], f = 1 + 2 * dt * z * w, h = dt * w * w, q = dt * h, inv = 1 / (f + q); let A = rest, E = rest, k = 1;
@@ -186,11 +198,11 @@ export class Titan extends Rig {
     }
     // nothing here shares a clock: breath, weight, gaze and grip each run on their own irregular time
     const w = m ? .25 : clamp(sp / 14), a = clamp((this.legs[0].p.x - this.legs[1].p.x) * Math.sin(this.yaw) / S / 26 + (this.legs[0].p.z - this.legs[1].p.z) * Math.cos(this.yaw) / S / 26, -1, 1), alive = st !== 'dead', still = !m && sp < 3 && alive, N = this.time + this.ph;
-    this.effort = clamp(this.effort + dt * (m ? .22 : sp > 12 ? .05 : -.09)); this.bp += dt * (.2 * this.wm / Math.sqrt(S)) * (1 + .3 * noise1(N * .17) + this.effort * .9); const amp = alive ? (.8 + .35 * noise1(N * .11 + 70)) * (1 + this.effort * 1.1) : 0, br = breath(this.bp) * amp, br2 = breath(this.bp - .13) * amp, br3 = breath(this.bp - .24) * amp;
+    this.effort = clamp(this.effort + dt * (m ? .22 : sp > 12 ? .05 : -.09)); this.bp += dt * (.2 * this.wm / Math.sqrt(S)) * (1 + .3 * noise1(N * .17) + this.effort * .9); const amp = alive ? .3 * (1 + this.effort) : 0, br = breath(this.bp) * amp, br2 = breath(this.bp - .13) * amp, br3 = breath(this.bp - .24) * amp;
     if (dt) {
-      if ((this.wT -= dt) < 0) { this.wT = 3.4 + Math.random() * 6; const q = .45 + Math.random() * .55; this.wx = this.wx > 0 ? -q : q; } this.shift.to(still ? this.wx : 0, dt);
-      if ((this.gT -= dt) < 0) { const calm = st === 'idle'; this.gT = Math.random() < .35 ? .5 + Math.random() * .7 : 1.6 + Math.random() * 4; const away = Math.random() < (calm ? .7 : .38); this.ax = away ? (Math.random() - .5) * (calm ? 1 : .34) : 0; this.ay = away ? (Math.random() - .6) * (calm ? .3 : .14) : 0; } this.gx.to(m || !alive ? 0 : this.ax + .03 * noise1(N * .7), dt); this.gy2.to(m || !alive ? 0 : this.ay, dt); this.bx.to(m || !alive ? 0 : this.ax, dt);
-      if (still && (this.fT -= dt) < 0) { this.fT = 4 + Math.random() * 9; const q = Math.random() < .5 ? -1 : 1; if (Math.random() < .6) { W[15] += 1.5 * q; W[17] += 2.2 * q; W[12] -= .7; } else { W[18] += .8 * q; W[21] -= 1.1; W[20] += .5; } }
+      if ((this.wT -= dt) < 0) { this.wT = 3.4 + Math.random() * 6; const q = .45 + Math.random() * .55; this.wx = this.wx > 0 ? -q : q; } this.shift.to(0, dt);
+      if ((this.gT -= dt) < 0) { const calm = st === 'idle'; this.gT = Math.random() < .35 ? .5 + Math.random() * .7 : 1.6 + Math.random() * 4; const away = Math.random() < (calm ? .3 : 0); this.ax = away ? (Math.random() - .5) * .3 : 0; this.ay = 0; } this.gx.to(m || !alive ? 0 : this.ax, dt); this.gy2.to(m || !alive ? 0 : this.ay, dt); this.bx.to(m || !alive ? 0 : this.ax, dt);
+      
     }
     // inertia: the trunk leans into a start, is thrown on by a stop, and is dragged behind a turn while the head already looks ahead
     if (dt) {
@@ -201,23 +213,23 @@ export class Titan extends Rig {
       v1.copy(this.v).multiplyScalar(-.34); v1.x -= c * Y * 9; v1.z += s * Y * 9; v1.y = Math.min(16, this.v.length() * .1); { const q = gust(U.uT.value, this.p.x + this.p.z) * 5; v1.x += q * .9; v1.z += q * .45; this.uSway.value.w = q * .3 + Math.min(3, this.v.length() * .03); } v1.clampLength(0, 34); const q = this.sway.to(v1, .57 * TAU, .36, dt, .3); this.uSway.value.x = q.x; this.uSway.value.y = q.y; this.uSway.value.z = q.z;
     }
     // on guard nobody stands still: the weight goes down and up on the knees, hands and shoulders a little behind. Heavy ones slowly, light ones quickly
-    this.bob = clamp((this.bob || 0) + (st === 'fight' && !m && !air && alive ? dt * 3.5 : -dt * 8)); this.bt = (this.bt || 0) + dt * TAU * 1.45 * this.wm; const bk = this.bob * (1 - w * .7), b1 = Math.sin(this.bt) * bk, b2 = Math.sin(this.bt - .7) * bk, b3 = Math.sin(this.bt - 1.3) * bk;
+    this.bob = clamp((this.bob || 0) + (st === 'fight' && !m && !air && alive ? dt * 3.5 : -dt * 8)); this.bt = (this.bt || 0) + dt * TAU * SPRINGY.hz * this.wm; const bk = this.bob * (1 - w * .7), b1 = Math.sin(this.bt + .55 * Math.sin(this.bt)) * bk, b2 = Math.sin(this.bt - .7) * bk, b3 = Math.sin(this.bt - 1.3) * bk;
     const fx = sat(this.fx.p.x, .36), fy = sat(this.fx.p.y, .3), fz = sat(this.fx.p.z, .3), T0 = this.tl.p, sh = this.shift.x;
     for (let j = 0; j < 8; j++) {
       const n = JN[j]; let x = C[j * 3], y = C[j * 3 + 1], z = C[j * 3 + 2];
-      if (n === 't') { x += b2 * .035 + br * .024 + w * .06 + this.extra.x + T0.x + fx; y += -a * .16 * w + this.extra.y + T0.y + fy + this.bx.x * .28; z += a * .02 + this.extra.z + T0.z + fz - sh * .05; }
+      if (n === 't') { x += b2 * .012 + br * .024 + w * .06 + this.extra.x + T0.x + fx; y += -a * .16 * w + this.extra.y + T0.y + fy + this.bx.x * .28; z += a * .02 + this.extra.z + T0.z + fz - sh * .05; }
       else if (n === 'p') { y += a * .12 * w + T0.y * .3; x += T0.x * .25 + fx * .22; z += sh * .045 + T0.z * .3; }
-      else if (n === 'u') { x += b3 * .07 + a * .42 * w + br3 * .012 + noise1(N * .23 + 9) * .02; z -= br2 * .02 - T0.z * .5; } else if (n === 'U') { x -= b3 * .06 + a * .42 * w - br2 * .01 - noise1(N * .19 + 31) * .025; z += br3 * .02 + T0.z * .5; }
-      else if (n === 'F') x -= Math.max(0, a) * .25 * w + noise1(N * .27 + 55) * .03; else if (n === 'f') x -= br3 * .012 + noise1(N * .21 + 81) * .015;
-      else if (n === 'n') { y += this.lookYaw + this.gx.x - T0.y * 1.7 - this.bx.x * .28; x += this.lookPitch + this.gy2.x - br2 * .032 - T0.x * .5 - fx * .5; z += -T0.z * .6 + noise1(N * .15 + 12) * .02; } else if (n === 'h') x += br3 * .035;
+      else if (n === 'u') { x += b3 * .015 + a * .42 * w + br3 * .012; z -= br2 * .02 - T0.z * .5; } else if (n === 'U') { x -= b3 * .013 + a * .42 * w - br2 * .01; z += br3 * .02 + T0.z * .5; }
+      else if (n === 'F') x -= Math.max(0, a) * .25 * w; else if (n === 'f') x -= br3 * .012;
+      else if (n === 'n') { y += this.lookYaw - this.open.x * .7 + this.gx.x - T0.y * 1.7 - this.bx.x * .28; x += this.lookPitch + this.gy2.x - br2 * .032 - T0.x * .5 - fx * .5; z += -T0.z * .6; } else if (n === 'h') x += br3 * .035;
       eul.set(x, y, z, j < 3 ? 'YXZ' : 'XYZ'); B[KEYS[n]].quaternion.setFromEuler(eul);
     }
     { const q = LIVE[this.name], U4 = this.uEx.value; if (q) { this.flutter = Math.max(0, this.flutter - dt * 1.6); const fl = q[2] + this.flutter * 9 + w * 3; this.fph = (this.fph || 0) + dt * fl; const s = Math.sin(this.fph), g = q[0] * (1 + this.flutter * 2.4); U4.x = C[29] + s * g + this.effort * .05; U4.y = C[30] + Math.sin(this.fph - .9) * q[1] * (1 + this.flutter * 2.4); U4.z = C[31] - T0.y * 2.6 - this.tl.p.z * 1.4; U4.w = C[32] + br * .03 - w * .1; } }
     // body height: never further from a planted foot than the leg is long
-    const heel = this.F.heel * (st === 'fight' || QUICK[st] ? 1 : st === 'idle' ? .5 : 0), rise = 12 * Math.sin(heel), base = this.legs[0].h.y, off = B.pelvis.rest.y - base, gy = this.gy = this.gy === undefined || !dt ? this.gd.set(g) : this.gd.to(g, dt); this.p.y = gy + Y; this.root.rotation.y = this.yaw + C[27]; const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); let hy = base - (C[24] + 1.7 + b1 * 1.7 - 1.7 * (1 - bk)) * this.legK - w * 2.5 + Math.abs(a) * -1.5 * w + br * .16 - Math.abs(sh) * .9 + heel * 5;
+    const heel = this.F.heel * (st === 'fight' || QUICK[st] ? 1 : st === 'idle' ? .5 : 0), rise = 12 * Math.sin(heel), base = this.legs[0].h.y, off = B.pelvis.rest.y - base, gy = this.gy = this.gy === undefined || !dt ? this.gd.set(g) : this.gd.to(g, dt); this.p.y = gy + Y; { const o = dt ? this.open.to(!m && st === 'fight' && !air ? this.face * (1 - w * .5) : 0, dt) : this.open.x; this.root.rotation.y = this.yaw + C[27] + o; } const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); let hy = base - (C[24] + 1.7 + b1 * SPRINGY.deep - 1.7 * (1 - bk)) * this.legK - w * 2.5 + Math.abs(a) * -1.5 * w + br * .16 - Math.abs(sh) * .9 + heel * 5;
     if (!air) for (const l of this.legs) { if (l.up) continue; const qx = l.h.x + C[25], hx = this.p.x + (cs * qx + sn * C[26]) * S, hz = this.p.z + (cs * C[26] - sn * qx) * S, d2 = ((l.p.x - hx) ** 2 + (l.p.z - hz) ** 2) / S / S, R = (l.la + l.lb) * .992; hy = Math.min(hy, (l.p.y - this.p.y) / S + l.ank + rise + Math.sqrt(Math.max(90, R * R - d2))); }
     if (this.hy === undefined || !dt) { this.hy = hy; this.hv = 0; } else { this.hs.x = this.hy; this.hs.v = this.hv; this.hy = spring(this.hs, hy, 15 * this.wm, .62, dt); this.hv = this.hs.v; } this.ln.to((this.legs[0].t < 1 ? -1 : this.legs[1].t < 1 ? 1 : 0) * 2.2 * w, dt);
-    this.shiver = this.frozen ? this.shiver : this.shiver * Math.exp(-20 * dt); this.flip = -this.flip; { const cq = Math.cos(C[27]), sq = Math.sin(C[27]); v1.set(cq * C[25] - sq * C[26], 0, sq * C[25] + cq * C[26]); } B.pelvis.position.set(v1.x + this.ln.x + sh * 2.1 + (this.frozen ? this.flip * this.shiver * Math.min(1, cfg.shake) : 0), Math.max(9, this.hy) + off, B.pelvis.rest.z + v1.z);
+    this.shiver = this.frozen ? this.shiver : this.shiver * Math.exp(-20 * dt); this.flip = -this.flip; { const cq = Math.cos(C[27]), sq = Math.sin(C[27]); v1.set(cq * C[25] - sq * C[26], 0, sq * C[25] + cq * C[26]); } B.pelvis.position.set(v1.x + this.ln.x + sh * 2.1 + (this.frozen ? this.flip * this.shiver * Math.min(1, cfg.shake) : 0), Math.max(9, this.hy) + off, B.pelvis.rest.z + v1.z + b2 * SPRINGY.rock);
     // legs
     this.root.updateMatrixWorld(true); const pq = B.pelvis.quaternion; M3.copy(this.root.matrixWorld).invert();
     for (const l of this.legs) {
@@ -229,7 +241,7 @@ export class Titan extends Rig {
     this.root.updateMatrixWorld(true); if (!air) { this.keepUp('uarmR', B.handR, ZERO3, 7 * S, .8); this.keepUp('uarmL', B.handL, ZERO3, 7 * S, .8); this.keepUp('handR', B.handR, this.tip, .6 * S, 1.5); }
     if (this.grip && C[28] > .02 && !dead(st)) this.hold2(C[28]);
     for (const b of this.bodies) b.set(this.b[b.part].matrixWorld, b.s === 1 && !b.r);
-    this.pa.copy(this.wa); this.pb.copy(this.wb); { const lf = this.move?.m.left ? 'handL' : 'handR'; if (lf !== this.edge) { this.edge = lf; this.fresh = 2; } this.at(lf, this.hilt, this.wa); this.at(lf, this.tip, this.wb); } if (this.fresh > 0 && this.fresh--) { this.pa.copy(this.wa); this.pb.copy(this.wb); } if (dt > 1e-4) this.tv = v1.subVectors(this.wb, this.pb).length() / dt; this.trail?.add(v1.copy(this.wa).lerp(this.wb, .35), this.wb, dt > 0 && this.cutting() && (!this.move.m.blunt || this.move.m.left && this.dual || this.name === 'mount'), dt, v2.setFromMatrixPosition(B[this.move?.m.left ? 'uarmL' : 'uarmR'].matrixWorld));
+    this.pa.copy(this.wa); this.pb.copy(this.wb); { const lf = this.move?.m.left ? 'handL' : 'handR'; if (lf !== this.edge) { this.edge = lf; this.fresh = 2; } this.at(lf, this.hilt, this.wa); this.at(lf, this.tip, this.wb); } if (this.fresh > 0 && this.fresh--) { this.pa.copy(this.wa); this.pb.copy(this.wb); } if (dt > 1e-4) this.tv = v1.subVectors(this.wb, this.pb).length() / dt; this.trail?.add(v1.copy(this.wa).lerp(this.wb, .35), this.wb, dt > 0 && this.cutting() && (!this.move.m.blunt || this.move.m.left && this.dual || this.name === 'mount'), dt, v2.setFromMatrixPosition(B[this.move?.m.left ? 'uarmL' : 'uarmR'].matrixWorld), !!this.move && (this.move.m.slam || this.move.m.brk || this.move.sk > 0 || this.move.full));
   }
   /** the second hand closes on the shaft: two-bone reach from the left shoulder, blended in by w and let go when the shaft is out of reach */
   hold2(w) {

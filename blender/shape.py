@@ -3,21 +3,21 @@ so plates never tear and nothing shears. Rings, wings and trees keep their true 
 from mathutils import Vector
 # (width, depth, height) per part; L and R may differ
 BODY = {
-    'sun':     dict(thigh=(1, 1, 1.05), shin=(1, 1, 1.08), torso=(1.02, 1, 1)),
-    'bone':    dict(pelvis=(1.12, 1.1, 1), torso=(1.18, 1.14, .98), head=(.9, .9, .9), thigh=(1.18, 1.16, .88), shin=(1.24, 1.2, .88), foot=(1.12, 1.08, 1.08), uarm=(1.18, 1.18, 1.1), farm=(1.34, 1.3, 1.16), hand=(1.12, 1.12, 1.12)),
-    'king':    dict(torso=(1.03, 1, 1.08), pelvis=(.96, 1, 1), head=(.94, .94, 1.02), thigh=(.96, .96, 1.14), shin=(.95, .97, 1.18), uarm=(.96, .96, 1.06), farm=(.98, .98, 1.06)),
-    'dragon':  dict(pelvis=(.9, .92, 1), torso=(.9, .92, 1.04), thigh=(.9, .98, 1.06), shin=(.84, .9, 1.02), foot=(.86, 1.02, .92), uarm=(.86, .88, 1.08), farm=(.9, .9, 1.1)),
-    'flame':   dict(torso=(1.08, 1.12, .92), pelvis=(1.08, 1.06, .95), head=(.94, .94, .94), thigh=(1.14, 1.14, .84), shin=(1.12, 1.14, .84), foot=(1.12, 1, 1.04), uarmR=(1.34, 1.3, 1.08), farmR=(1.42, 1.38, 1.1), handR=(1.2, 1.2, 1.2), uarmL=(1.04, 1.04, .98), farmL=(1.08, 1.06, .98)),
-    'lion':    dict(torso=(1.12, 1.2, .92), pelvis=(.94, 1, .95), head=(1.08, 1.08, 1.08), thigh=(1.16, 1.24, .96), shin=(.9, .98, .9), foot=(1.12, 1.06, 1), uarm=(1.12, 1.14, 1.06), farm=(1.28, 1.24, 1.12), hand=(1.18, 1.18, 1.18)),
-    'moth':    dict(pelvis=(.86, .86, 1), torso=(.88, .86, 1.02), head=(.92, .92, .96), thigh=(.8, .82, 1.18), shin=(.74, .8, 1.2), foot=(.72, .92, .86), uarm=(.76, .78, 1.12), farm=(.76, .8, 1.16)),
-    'mount':   dict(pelvis=(1.22, 1.16, .94), torso=(1.06, 1.12, .92), head=(.96, .96, .92), thigh=(1.3, 1.3, .7), shin=(1.42, 1.36, .7), foot=(1.34, 1.1, 1.14), uarm=(1.18, 1.18, 1.02), farm=(1.36, 1.34, 1.08), hand=(1.2, 1.2, 1.2)),
-    'sakura':  dict(pelvis=(1.06, 1, 1), torso=(.95, .93, 1.02), thigh=(1, 1, 1.05), shin=(.92, .95, 1.06), uarm=(.92, .92, 1.03), farm=(.94, .94, 1.04)),
-    'phoenix': dict(pelvis=(.94, 1, 1), torso=(.96, 1.1, .96), head=(.94, 1, .96), thigh=(1.12, 1.22, .92), shin=(.72, .8, 1.16), foot=(.88, 1, .9), uarm=(.84, .86, 1.02), farm=(.88, .9, 1.05)),
-    'asura':   dict(torso=(1.06, 1, 1.12), pelvis=(.98, 1, 1.02), thigh=(1.02, 1.02, .98), shin=(1, 1, .98), uarm=(.9, .92, 1.1), farm=(.94, .94, 1.14)),
-    'abyss':   dict(pelvis=(1.1, 1.14, .98), torso=(1.14, 1.26, .96), head=(1.12, 1.12, 1.1), thigh=(1.02, 1.04, .9), shin=(1.3, 1.24, .92), foot=(1.24, 1.02, 1.1), uarm=(1, 1.02, 1.14), farm=(1.24, 1.22, 1.2), hand=(1.12, 1.12, 1.12)),
+    'sun':     dict(thigh=(1.04, 1, 1.08), shin=(1.02, 1, 1.12), torso=(1.02, 1, 1.01), foot=(1.14, 1.1, 1)),
+    'bone':    dict(pelvis=(1.08, 1.08, 1), torso=(1.1, 1.08, 1), thigh=(1.12, 1.1, 1), shin=(1.12, 1.08, 1.02), foot=(1.2, 1.08, 1.04), uarm=(1.1, 1.1, 1.02), farm=(1.16, 1.14, 1.04), hand=(1.08, 1.08, 1.08)),
+    'king':    dict(torso=(1.03, 1, 1.05), thigh=(1, 1, 1.14), shin=(1, 1, 1.18), foot=(1.12, 1.12, 1), uarm=(.98, .98, 1.04), farm=(1, 1, 1.04)),
+    'dragon':  dict(pelvis=(.94, .94, 1), torso=(.95, .95, 1.02), thigh=(.96, 1, 1.1), shin=(.92, .94, 1.14), foot=(1.06, 1.1, .96), uarm=(.92, .92, 1.03), farm=(.94, .94, 1.04)),
+    'flame':   dict(torso=(1.1, 1.08, .98), pelvis=(1.08, 1.06, 1), thigh=(1.12, 1.1, .98), shin=(1.12, 1.08, 1), foot=(1.22, 1.06, 1.04), uarmR=(1.2, 1.18, 1.04), farmR=(1.22, 1.2, 1.05), handR=(1.12, 1.12, 1.12), uarmL=(1.06, 1.06, 1), farmL=(1.08, 1.06, 1)),
+    'lion':    dict(torso=(1.07, 1.08, .99), pelvis=(1, 1, 1), thigh=(1.1, 1.12, 1.03), shin=(1, 1, 1.06), foot=(1.2, 1.1, 1), uarm=(1.06, 1.06, 1.02), farm=(1.12, 1.1, 1.04), hand=(1.1, 1.1, 1.1)),
+    'moth':    dict(pelvis=(.88, .9, 1), torso=(.9, .9, 1.02), thigh=(.86, .9, 1.16), shin=(.84, .88, 1.2), foot=(.98, 1.06, .94), uarm=(.84, .86, 1.05), farm=(.86, .88, 1.08)),
+    'mount':   dict(pelvis=(1.16, 1.12, .98), torso=(1.12, 1.12, .97), thigh=(1.2, 1.18, .9), shin=(1.22, 1.16, .92), foot=(1.34, 1.12, 1.1), uarm=(1.12, 1.12, 1), farm=(1.2, 1.18, 1.02), hand=(1.14, 1.14, 1.14)),
+    'sakura':  dict(pelvis=(1, 1, 1), torso=(.94, .94, 1.01), thigh=(.96, .98, 1.12), shin=(.94, .96, 1.16), foot=(1.04, 1.1, .97), uarm=(.92, .92, 1.02), farm=(.94, .94, 1.03)),
+    'phoenix': dict(pelvis=(.96, 1, 1), torso=(.98, 1.02, 1), thigh=(1, 1.04, 1.08), shin=(.94, .96, 1.16), foot=(1.08, 1.1, .98), uarm=(.94, .94, 1.02), farm=(.96, .96, 1.04)),
+    'asura':   dict(torso=(1.04, 1, 1.04), thigh=(1.04, 1.04, 1.05), shin=(1.04, 1.02, 1.08), foot=(1.16, 1.1, 1), uarm=(1, 1, 1.04), farm=(1.02, 1.02, 1.05)),
+    'abyss':   dict(pelvis=(1.06, 1.08, 1), torso=(1.08, 1.1, 1), thigh=(1.06, 1.06, 1), shin=(1.12, 1.08, 1.02), foot=(1.22, 1.08, 1.04), uarm=(1.04, 1.04, 1.03), farm=(1.12, 1.1, 1.05), hand=(1.08, 1.08, 1.08)),
 }
 # heavyweight: the plates grow round the bones (width, depth), the joints stay exactly where they were
-BULK = {'thigh': (1.12, 1.12), 'shin': (1.1, 1.08), 'foot': (1.04, 1.0), 'uarm': (1.12, 1.1), 'farm': (1.14, 1.12), 'hand': (1.2, 1.14), 'torso': (1.1, 1.08), 'pelvis': (1.06, 1.06)}
+BULK = {'uarm': (1.05, 1.05), 'farm': (1.05, 1.04), 'hand': (1.12, 1.08), 'torso': (1.04, 1.04), 'pelvis': (1.04, 1.04), 'thigh': (1.05, 1.05)}
 SLIM = {'moth': .35, 'dragon': .8, 'sakura': .85, 'phoenix': .9}      # how much of that a light machine takes on
 RIGID = ('hand',)      # what a hand holds keeps its own proportions
 def snapshot(m): return {k: len(g[0]) for k, g in m.geo.items()}

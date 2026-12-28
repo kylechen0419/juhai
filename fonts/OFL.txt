@@ -1,7 +1,5 @@
-Noto Serif TC (subset) - Copyright 2017-2023 Adobe (http://www.adobe.com/)
-Saira Condensed (subset) - Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
-Noto Sans TC (subset)
-Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'
+Juhai Text (subset), Juhai Plate, Juhai Cut: made from Noto Sans TC. Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name "Source".
+Juhai Stamp: made from Saira Condensed. Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with reserved font name "Saira".
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

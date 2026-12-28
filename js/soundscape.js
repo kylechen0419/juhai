@@ -1,12 +1,12 @@
 // What the place itself sounds like. Nothing here is triggered by the player: it listens to the same wind, water, weather and machines that the picture shows.
 import { camera, clamp, noise1, gust, rand, U, V } from './core.js';
 import { world, near, landH } from './world.js';
-import { Loop, play, setSpace, tickSound, ready } from './audio.js';
+import { Loop, play, setSpace, tickSound, ready, crowdStep } from './audio.js';
 // air: the bare room tone. wind: how much of the gusts is heard, and how bright. lake, hush (falling snow), wet: size of the echo, dull: how much the air swallows
 const PLACE = {
-  dusk: { air: .15, wind: .27, top: 900, lake: .34, hush: 0, wet: 1, dull: 1, chime: 5 },
-  snow: { air: .14, wind: .26, top: 640, lake: .07, hush: .13, wet: .55, dull: .7, chime: 9 }, /* fresh snow drinks sound */
-  storm: { air: .2, wind: .42, top: 1250, lake: .24, hush: .03, wet: 1.1, dull: .9, chime: 3.4 },
+  /* 地下鐵籠 */ dusk: { air: .24, wind: .1, top: 520, lake: .1, hush: 0, wet: 1.15, dull: .8, chime: 5 },
+  /* 冠軍巨蛋 */ snow: { air: .2, wind: .06, top: 480, lake: .05, hush: .03, wet: 1.5, dull: 1.1, chime: 9 },
+  /* 暴雨鐵場 */ storm: { air: .2, wind: .4, top: 1250, lake: .3, hush: .26, wet: 1.05, dull: .9, chime: 3.4 },
 };
 const bed = { air: new Loop('air'), wind: new Loop('wind'), wind2: new Loop('wind'), lake: new Loop('lake'), hush: new Loop('hush') };
 const engines = [new Loop('engine', true), new Loop('engine', true)];
@@ -29,8 +29,10 @@ export function listen(g, dt) {
   { const x = e[0] * 16, z = e[2] * 16, r = wetAt(P.x + x, P.z + z), l = wetAt(P.x - x, P.z - z), n = (r + l + wetAt(P.x - z, P.z + x) + wetAt(P.x + z, P.z - x)) / 4; bed.lake.set(W.lake * (.22 + .78 * n) / (1 + Math.max(0, P.y - 5) / 26), 900 + 700 * n, 1, (r - l) * .5, .6); }
   // ---------- machines
   const D = g.duel; giant(engines[0], D ? D.me.T : g.titan, 0, dt); giant(engines[1], D ? D.foe.T : g.rival || null, 1, dt);
-  // ---------- small things that happen by themselves, somewhere in particular
-  if (g.st === 'menu' || g.st === 'play') {
+  // ---------- the house: full as long as two are fighting, louder the nearer the end; silent for the lesson
+  { const lesson = g.tutor || g.m?.mode === 'pro', low = D ? Math.min(D.me.hp / D.me.max, D.foe.hp / D.foe.max) : 1; crowdStep(dt, D && !lesson ? .55 + .45 * clamp((.55 - low) / .3) + (g.final ? .15 : 0) : g.menuT && !lesson ? .3 : 0); }
+  // ---------- small things that happen by themselves, somewhere in particular. No wind chimes in a stadium
+  if (!D && !g.menuT && (g.st === 'menu' || g.st === 'play')) {
     if ((chimeT -= dt * (.4 + 1.4 * gust(now, P.x))) < 0) { chimeT = W.chime * rand(.5, 1.6); const L = near(P.x, P.z, D || g.menuT ? 130 : 62); if (L.length) { const h = L[Math.random() * L.length | 0], n = 1 + (Math.random() * 3 | 0), q = .25 + .6 * gust(now, h.x); if (Math.random() < .3) play('timber', p.set(h.x, h.p.y + h.h * .4, h.z), rand(.8, 1.1), q); else for (let i = 0; i < n; i++) { const x = h.x + rand(-6, 6), z = h.z + rand(-6, 6), y = h.p.y + h.h * rand(.4, .8), f = [1, .891, .749, 1.122][Math.random() * 4 | 0]; g.later ? g.later(i * rand(.12, .4), () => play('windbell', V(x, y, z), f, q)) : play('windbell', V(x, y, z), f, q); } } }
     if ((farT -= dt) < 0) { farT = rand(38, 80); if (!D) { const u = rand(6.28); play('bell', p.set(P.x + Math.sin(u) * 620, 60, P.z + Math.cos(u) * 620), [55, 62, 73.4][Math.random() * 3 | 0], .9); } }
   }

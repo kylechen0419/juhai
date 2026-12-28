@@ -3,6 +3,7 @@ import { THREE, casts, V, U, FOG_PARS, scene, camera, q, dyn, rand, clamp, sun, 
 import { inp } from './input.js';
 import { phys } from './phys.js';
 import { prim } from './world.js';
+import { ring, star, NOISE, solidStep, solidClear } from './solid.js';
 // Every particle is written once, when it is born; the vertex shader then works out where it is from its age alone:
 //   x(t) = x0 + v0 (1 - e^-dt) / d      y also falls by g (t - (1 - e^-dt) / d) / d
 const N = 1600, geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -40,7 +41,7 @@ export const dust = (p, size, n, col, up = .4) => { for (let i = 0; i < cnt(n); 
 export const spark = (p, n, sp, col = [1, .55, .15], n0) => { for (let i = 0; i < cnt(n); i++) { r3(sp, tv); if (n0) tv.addScaledVector(n0, sp * .7); streak(p, tv, null, rand(.2, .7), col, .02 + sp * .0012); } };
 export const boom = (p, s, col = [1, .42, .1]) => {
   const nr = clamp(camera.position.distanceTo(p) / (s * 4), .12, 1); // right in front of the lens a blast must not white out the screen
-  for (let i = 0; i < cnt(12); i++) puff(tp.copy(p).add(r3(s * .3, tv)), r3(s * 1.7, tv), set(rand(.16, .42), s * .24, s * rand(.45, .8), tint(col, 4.6 * nr), .9 * Math.sqrt(nr), 1, 1, 3, 0));
+  for (let i = 0; i < cnt(12); i++) puff(tp.copy(p).add(r3(s * .3, tv)), r3(s * 1.7, tv), set(rand(.16, .42), s * .16, s * rand(.26, .46), tint(col, 2.3 * nr), .6 * Math.sqrt(nr), 1, 1, 3, 0));
   for (let i = 0; i < cnt(8); i++) { tp.copy(p).add(r3(s * .4, tv)); r3(s * .9, tv).y += s * .3; puff(tp, tv, set(rand(1, 2.6), s * .4, s * rand(1, 1.7), SMOKE, .5, 0, 0, 1.6, 0)); }
   spark(p, 14, s * 5, col); light(p, col, s * 60 * nr * nr, s * 9); shake(clamp(s * 14 / Math.max(6, camera.position.distanceTo(p)), 0, 1.2));
 };
@@ -50,6 +51,25 @@ export const streaks = []; const spare = []; const streak = (p, v, e, t, c, w) =
 const m4 = new THREE.Matrix4(), qa = new THREE.Quaternion(), zz = V(0, 0, 1), sc = V(), mid = V(), dir = V(), col = new THREE.Color();
 export function bar(p, e, w, c, k = 5) { if (nb >= 700) return; dir.subVectors(e, p); const l = dir.length() || .001; qa.setFromUnitVectors(zz, dir.divideScalar(l)); mid.addVectors(p, e).multiplyScalar(.5); bars.setMatrixAt(nb, m4.compose(mid, qa, sc.set(w, w, l))); bars.setColorAt(nb++, col.setRGB(c[0] * k, c[1] * k, c[2] * k)); } const bc = [0, 0, 0];
 export const trace = (a, b, w = .05, c = [1, .7, .3], t = .07) => streak(a, null, b, t, c, w);
+// ---------- ink and weld: the two hands every great moment is painted with. Both live in the pools above, so they cost no draw call and no memory of their own
+export const INK = { black: [.011, .009, .012], red: [6.4, .62, .16], gold: [6.4, 3.3, .7], jade: [.3, 4, 2.1], jade1: [.12, .95, .55], white: [4.6, 5, 5.4], white1: [.9, 1, 1], par: [1.5, 3.5, 6.2], navy: [.16, .5, 2.7], punish: [6.6, 1.7, .3] };
+const THEME = { impact: [INK.red, INK.gold], rush: [INK.jade, INK.white], parry: [INK.par, INK.navy], punish: [INK.punish, INK.gold], ca: [INK.red, INK.gold] }, SL = [0, 0, 0], sn = (c, k) => { SL[0] = c[0] * k; SL[1] = c[1] * k; SL[2] = c[2] * k; return SL; };
+/** a wet stroke thrown off the point of contact. dir: which way it flies; theme: which two colours it carries besides black; k: how much of it */
+export function inkSplash(p, dir, theme, k = 1) {
+  const T = THEME[theme] || THEME.impact, l = 1 / Math.max(.001, dir.length());
+  for (let i = 0; i < cnt(9 * k + 3); i++) { r3(38 * k + 14, tv).addScaledVector(dir, l * rand(20, 120) * (.6 + .5 * k)); puff(tp.copy(p).addScaledVector(tv, .03), tv, set(rand(.34, .72), 3, rand(8, 21) * (.6 + .4 * k), INK.black, .92, 0, 1, 4.4, 26)); }
+  for (let i = 0; i < cnt(13 * k + 5); i++) { r3(90, tv).addScaledVector(dir, l * rand(60, 230) * (.6 + .4 * k)); const n = i % 3; streak(tp.copy(p).addScaledVector(tv, .02), tv, null, rand(.2, .5), n ? n > 1 ? sn(T[1], .22) : sn(T[0], .24) : INK.black, rand(.25, .8) * (n ? .7 : 1.5)); }
+  for (let i = 0; i < 3; i++) puff(tp.copy(p), r3(8, tv), set(.1 + i * .02, 5 * k, (11 + i * 6) * k, i ? T[0] : T[1], .22 - i * .04, 1, 1, 2, 0));
+  if (theme === 'punish') for (let i = 0; i < 7; i++) { /* a crack in the picture: black forks out of a white heart */ r3(1, tv); tv.normalize(); const a0 = rand(26, 58) * k; tp.copy(p).addScaledVector(tv, a0 * .5).add(r3(7, dr0)); trace(p, tp, 1.5, INK.black, .2); dr1.copy(tp).addScaledVector(tv, a0 * .5).add(r3(9, dr0)); trace(tp, dr1, .9, i & 1 ? INK.black : sn(INK.punish, .3), .22); }
+}
+const dr0 = V(), dr1 = V();
+/** a welder's rain and the arc that made it: long hot wires of orange metal, and for a twentieth of a second a hard white ring */
+export function weld(p, n, k = 1) {
+  const l = 1 / Math.max(.001, n.length()), N0 = Math.min(cnt(34 * k + 8), 78); for (let i = 0; i < N0; i++) { r3(150 + 60 * k, tv).addScaledVector(n, l * rand(40, 170) * (.7 + .3 * k)); tv.y += rand(0, 60); const h = Math.random(); SL[0] = 1.5; SL[1] = .42 + .62 * h * h; SL[2] = .05 + .5 * h ** 4; streak(tp.copy(p).add(r3(4, dr0)), tv, null, rand(.35, 1.05), SL, rand(.16, .42)); }
+  puff(p, ZERO, set(.05, 3 * k + 2, 6 * k + 3, INK.gold, .3, 1, 1, 1, 0)); for (let i = 0; i < 2; i++) { r3(1, tv).normalize(); arc(p, tp.copy(p).addScaledVector(tv, rand(16, 34) * k), 1); }
+}
+/** current that has lost its wire: four bent lengths, gone in three frames */
+export function arc(p, q, k = 1) { const L = p.distanceTo(q), n = 4; dr0.copy(p); for (let i = 1; i <= n; i++) { dr1.lerpVectors(p, q, i / n); if (i < n) { dr1.x += rand(-.22, .22) * L; dr1.y += rand(-.22, .22) * L; dr1.z += rand(-.22, .22) * L; } trace(dr0, dr1, .55 * k, ARC, rand(.05, .11)); dr0.copy(dr1); } } const ARC = [.62, .85, 1.25];
 // flying masonry
 /** broken stone: a lump knocked out of round, every face flat */
 const lump = () => { const g = new THREE.IcosahedronGeometry(1, 0), P = g.attributes.position, h = new Map(); for (let i = 0; i < P.count; i++) { const k = P.getX(i).toFixed(2) + P.getY(i).toFixed(2) + P.getZ(i).toFixed(2); if (!h.has(k)) h.set(k, .55 + .6 * Math.random()); const q = h.get(k); P.setXYZ(i, P.getX(i) * q, P.getY(i) * q * .8, P.getZ(i) * q); } g.computeVertexNormals(); return g; };
@@ -58,42 +78,16 @@ const plate = () => { const R = [1, .62, .95, .5, .88, .74, 1.05], n = R.length,
 let chunks, plates, dn = 0; const deb = [], lost = []; const ND = 160;
 export function initFx(tex) { mat.uniforms.puff.value = tex.puff; const mk = (g, m, uv) => { const o = new THREE.InstancedMesh(prim(g, m, uv).geometry, paint(), ND); o.count = 0; o.frustumCulled = false; casts(o); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; }; chunks = mk(lump(), 'stone', 1); plates = mk(plate(), 'bronze', .6); }
 /** pl: how much of it is torn armour, the rest is masonry. Many crumbs, few big pieces */
-export const debris = (p, n, sp, size, pl = 0) => { for (let i = 0; i < cnt(n); i++) { r3(sp, tv); tv.y = Math.abs(tv.y) * 1.2; const o = deb.length >= ND ? deb[dn = (dn + 1) % ND] : lost.pop() || { p: V(), v: V(), q: new THREE.Quaternion(), w: V(), k: V() }; o.p.copy(p).add(r3(size * 1.5, tp)); o.v.copy(tv); o.q.random(); o.pl = Math.random() < pl; const q = Math.random(); o.w.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(o.pl ? 9 - 4 * q : 6 - 3 * q); o.s = size * (.05 + .2 * q * q * q) * (o.pl ? 1.35 : 1); o.k.set(rand(.7, 1.3), rand(.6, 1.1), rand(.7, 1.5)); o.t = rand(2.4, 4.4); if (deb.length < ND && !deb.includes(o)) deb.push(o); } };
-// ground shock rings
-const rings = [], rg = new THREE.RingGeometry(.86, 1, 64, 1).rotateX(-Math.PI / 2); for (let i = 0; i < 10; i++) { const m = new THREE.Mesh(rg, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: 2, forceSinglePass: true })); m.visible = false; scene.add(m); rings.push({ m, t: 0, T: 1, r: 1 }); }
-export const ring = (p, r, T = .7, c = [1, .6, .3], k = 2) => { let o = rings[0]; for (const q of rings) if (q.t < o.t) o = q; o.t = o.T = T; o.r = r; o.k = k * .7; o.c0 = c[0]; o.c1 = c[1]; o.c2 = c[2]; o.m.position.copy(p); o.m.visible = true; };
-export const NOISE = `float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}`;
-/** the mark of a blow: a ragged star that bursts open in two frames, stands while both bodies are held, and is eaten from the middle.
-    Drawn over everything and longer along the way the blow went. It takes the place of smoke and rings: one clear sign instead of many small ones */
-const STAR = [], sg = new THREE.PlaneGeometry(2, 2), fz = V(), fx1 = V(), fy1 = V(), fm = new THREE.Matrix4(); let sn = 0; for (let i = 0; i < 4; i++) {
-  const m = new THREE.Mesh(sg, new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { k: { value: 0 }, st: { value: 0 }, sd: { value: 0 }, c: { value: V(1, 1, 1) } }, vertexShader: 'varying vec2 v;void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec2 v;uniform float k,sd,st;uniform vec3 c;${NOISE}float h(float x){return fract(sin(x*91.7+sd)*437.5);}
-    float ray(float n,float a,float r,float w){float t=a*n/6.28318,i=floor(t),f=abs(fract(t)-.5)*2.,l=.3+.7*h(i+n);return smoothstep(0.,.1,w*(1.-r/l)-f);}
-    float cut(vec2 p,float a,float w){p=mat2(cos(a),sin(a),-sin(a),cos(a))*p;return smoothstep(1.,.75,abs(p.y)/(w*max(0.,1.-abs(p.x)))+step(1.,abs(p.x))*2.);}
-    float ring(float r,float at,float w){float d=(r-at)/w;return exp(-d*d);}
-    void main(){float r=length(v),a=atan(v.y,v.x)+3.14159,o=1.-pow(1.-min(k*3.4,1.),3.),q=r/max(.05,o),e=smoothstep(.3,1.,k),m=0.,hot=smoothstep(.5,.08,q)*(1.-e*.7),core=smoothstep(.24,.08,q),dk=0.;vec3 C=c;int S=int(st+.5);
-     if(S==0)m=max(ray(11.,a,q,.85),max(core,ring(q,.62,.05)*.8));
-     else if(S==1){m=max(core,max(ray(7.,a,q,.4),ray(5.,a+sd,q,.3)));C=mix(vec3(1.5,.25,.15),vec3(1.5),step(.5,h(floor(a*7./6.283)+3.)));}
-     else if(S==2){m=max(cut(v/o,.5,.07),max(cut(v/o,-.65,.05),max(cut(v/o*1.3,1.45,.04),core*.8)));}
-     else if(S==3){float n=ns(v*5.+sd);dk=smoothstep(.62,.45,q+(n-.5)*.3)*(1.-e);m=ring(q,.6+(n-.5)*.16,.06)*1.3+ray(9.,a,q,.25)*step(.5,q);hot=0.;C=vec3(2.2,.12,.16);}
-     else if(S==4||S==10){float n=ns(vec2(a*2.6,q*4.-k*5.)+sd)*.7+ns(v*9.-k*6.)*.3,f=1.-q*1.05+(n-.5)*1.1;m=smoothstep(.05,.3,f);hot=smoothstep(.55,1.,f)*(1.-e);hot*=.45;C=mix(vec3(1.1,.1,.01),vec3(1.3,.5,.06),smoothstep(.2,.8,f));if(S==10){float b=abs(fract(a*8./6.283+q*.35)-.5)*2.;m=max(m*step(q,.5),smoothstep(0.,.12,(1.-q)*.8*q*2.4-b));}}
-     else if(S==5){float b=abs(fract(a*6./6.28318)-.5)*2.;m=max(core,max(smoothstep(0.,.08,.34*(1.-q)-b),smoothstep(0.,.05,.12-abs(q-.45)-b*.25)));m=max(m,step(.93,h1(floor(v*16.+sd)))*step(q,.9));C=vec3(.7,1.3,1.7);}
-     else if(S==6){for(int i=0;i<5;i++){float g=float(i)*1.2566+sd,z=a-3.14159-g;z=abs(mod(z+3.14159,6.28318)-3.14159+(ns(vec2(q*6.,float(i)*9.+floor(k*7.)))-.5)*1.1);m=max(m,smoothstep(.09,.0,z*q)*step(q,1.));}m=max(m,core);hot=max(hot,.4);}
-     else if(S==7){float sq=max(abs(v.x),abs(v.y))/max(.05,o);m=max(core*1.2,max(ring(q,.86,.07),ring(q,.55,.05)*.7))+ray(8.,a,q,.7)*.7;hot*=.6;C=vec3(1.2,.75,.18);}
-     else if(S==8){float n=ns(vec2(a*3.,sd)),l=.55+.5*n;m=max(smoothstep(l,l-.1,q)*smoothstep(.25,.5,q)*.8,core);vec2 g=v/o*7.,f=fract(g)-.5;m=max(m,(1.-smoothstep(.16,.24,length(f)))*step(.72,h1(floor(g)+sd))*step(.4,q)*step(q,1.));C=vec3(.35,1.4,1.5);hot*=.6;}
-     else if(S==9){m=max(cut(v/o,.0,.05),cut(v/o*1.25,.42,.03));float g=a*5./6.28318,b=abs(fract(g)-.5)*2.;m=max(m,smoothstep(0.,.1,.62*sin(clamp((q-.12)/.62,0.,1.)*3.14)-b)*.75);C=vec3(1.8,.35,.7);}
-     else{float b=abs(fract(a*4./6.28318+k*.15)-.5)*2.;m=max(core,max(ring(q,.8,.035),ring(q,.5,.03)));m=max(m,smoothstep(0.,.08,.5*(1.-abs(q-.65)/.15)-b));vec2 p=vec2(cos(a*1.),sin(a*1.))*q;m=max(m,ray(16.,a,q,.25)*.6);C=c;}
-     m*=smoothstep(e*.95-.12,e*.95+.02,r+.001)*(1.-smoothstep(.82,1.,k));gl_FragColor=vec4(mix(C*1.25,vec3(2.6,2.4,2.),hot)*m+vec3(.01,0.,.015)*dk,dk*.92);}` }));
-  m.frustumCulled = false; m.visible = false; m.renderOrder = 9; scene.add(m); STAR.push({ m, t: 0, T: 1, s: 1 }); }
-export const star = (p, s, col, d, T = .22, st = 0) => { const o = STAR[sn = (sn + 1) % 4], u = o.m.material.uniforms; o.t = o.T = T; o.m.position.copy(p); o.m.visible = true; o.m.scale.set(s * 1.45, s * .95, 1); u.k.value = 0; u.st.value = st; u.sd.value = rand(6.28); { const q = 1.5 / Math.max(col[0], col[1], col[2], .01); u.c.value.set(.12 + col[0] * q, .1 + col[1] * q, .1 + col[2] * q); }; fz.setFromMatrixColumn(camera.matrixWorld, 2); fx1.copy(d).addScaledVector(fz, -d.dot(fz)); if (fx1.lengthSq() < .01) fx1.setFromMatrixColumn(camera.matrixWorld, 0); fx1.normalize(); fy1.crossVectors(fz, fx1); o.m.quaternion.setFromRotationMatrix(fm.makeBasis(fx1, fy1, fz)); };
-const stars = dt => { for (const o of STAR) if (o.m.visible) { o.t -= dt; if (o.t <= 0) o.m.visible = false; else o.m.material.uniforms.k.value = 1 - o.t / o.T; } };
+export const debris = (p, n, sp, size, pl = 0) => { for (let i = 0; i < cnt(n); i++) { r3(sp, tv); tv.y = Math.abs(tv.y) * 1.2; const o = deb.length >= ND ? deb[dn = (dn + 1) % ND] : lost.pop() || { p: V(), v: V(), q: new THREE.Quaternion(), w: V(), k: V() }; o.p.copy(p).add(r3(size * 1.5, tp)); o.v.copy(tv).multiplyScalar(1.25); o.v.y += 14; o.q.random(); o.pl = Math.random() < pl; const q = Math.random(); o.w.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(o.pl ? 9 - 4 * q : 6 - 3 * q); o.s = size * (.05 + .2 * q * q * q) * (o.pl ? 1.35 : 1); o.k.set(rand(.7, 1.3), rand(.6, 1.1), rand(.7, 1.5)); o.t = rand(2.4, 4.4); if (deb.length < ND && !deb.includes(o)) deb.push(o); } };
+// the solid effects (needles, horns of air, shock walls) live in solid.js and are handed on from here
+export { ring, star };
 // blade trails. Each machine swings a stuff of its own: the ribbon is the same, what fills it is not
 export const STYLE = { sun: 0, bone: 1, dragon: 2, king: 3, flame: 4, lion: 5, moth: 6, mount: 7, abyss: 8, sakura: 9, phoenix: 10, asura: 11 };
 /** what fills a stroke, by machine: from u, y, A (life left), L (length along it), t and the colour K it makes o (light) and a (what it hides) */
 export const STUFF = `#if ST==0
 float n=ns(vec2(L*1.6-t*7.,y*7.)),m=smoothstep(0.,.3,A+(n-.55)*.8)*smoothstep(.3,.95,y);o=K*m+W*m*ln(y,.93,.07)+vec3(3.,1.2,.2)*step(.93,h1(floor(vec2(L*9.-t*9.,y*16.))))*smoothstep(0.,.2,A)*y;
 #elif ST==1
-float e=.56+.3*abs(fract(L*2.2)-.5)*2.,m=step(e,y)*step(0.,A);o=mix(vec3(.12,.13,.15),vec3(.62,.66,.72),smoothstep(e,1.,y))*m*(.35+A);o+=vec3(3.2,.16,.08)*m*(1.-smoothstep(0.,.13,y-e));a=.8*m*smoothstep(0.,.3,A);
+float q=fract(L*1.9-t*2.6),up=q<.72?q/.72:(1.-q)/.28,top=.66+.34*up,s=smoothstep(0.,.3,A),d=top-y,w=.012+.02*(1.-s),m=smoothstep(0.,w,d)*smoothstep(.5,.6,y)*s,f=q<.72?1.:.18;/* the teeth of the saw, going by: ground steel on the long flank, dark on the short one, and only the very edge is hot */o=mix(vec3(.05,.053,.062),vec3(.5,.53,.6),f*(.35+.65*smoothstep(.55,1.,y)))*m*(.75+.25*ns(vec2(L*7.,y*40.)))+(vec3(4.4,1.5,.35)*ln(d,.012,.017)+vec3(2.6,.4,.06)*ln(y,.54,.05)*.45)*s*(1.-.9*step(1.5,SHP)*step(SHP,3.5));float sp=h1(vec2(floor(y*46.),floor(L*2.4-t*3.)));o+=vec3(5.,2.4,.7)*step(.9,sp)*smoothstep(.55,.25,y)*smoothstep(0.,.25,A+.1)*step(.25,fract(L*2.4-t*3.));a=.92*m;if(SHP>1.5&&SHP<3.5){o*=.55;a*=.5;}
 #elif ST==2
 float s=smoothstep(0.,.25,A);o=(K*1.3+W*.3)*s*(ln(y,.97,.018)+ln(y,.84,.013)*step(.12,fract(L*1.7))+ln(y,.7,.012)*step(.3,fract(L*2.3+.4))+ln(y,.54,.01)*step(.5,fract(L*1.3)))+W*ln(y,.97,.01)*s+K*.13*s*y;
 #elif ST==3
@@ -115,25 +109,39 @@ float q=fract(L*1.5+y*1.1),b=smoothstep(0.,.12,q)*smoothstep(1.,.55,q),ed=.55+.4
 #else
 vec2 g=vec2(L*2.,y*5.),f=fract(g)-.5;float s=smoothstep(0.,.3,A),d=length(f*vec2(1.,1.)),row=floor(g.y);o=(W*.8*(1.-smoothstep(.2,.27,d))+K*ln(d,.34,.06))*step(4.,row)*s+K*1.2*s*(ln(y,.76,.012)+ln(y,.58,.01)+ln(y,.985,.012))+K*.22*s*step(.58,y);
 #endif`;
-const RIB = `varying vec2 v;uniform float age,t;uniform vec3 c;${NOISE}
+/* 雙層刀光: from the outside in - an edge of cold steel and ink, a white-hot line right behind it, then the machine's own stuff in its full colour.
+   sp: how fast the edge is going this moment (width and light follow it), hv: a heavy blow. The end is combed out into threads, each cut off clean at a length of its own */
+const RIB = `#define SHP 0.
+varying vec2 v;uniform float age,t,sp,hv;uniform vec3 c;${NOISE}
 float ln(float x,float at,float w){float d=(x-at)/w;return exp(-d*d);}
-void main(){float u=v.x,y=v.y,A=1.-u-age*1.25,L=v.x*9.,a=0.,tip=smoothstep(1.,.985,y);vec3 o=vec3(0.),W=vec3(3.2,3.,2.7),K=c*2.6;
+void main(){float u=v.x,wd=clamp(mix(.34,.86,sp)+.14*hv,.2,1.),y=(v.y-(1.-wd))/wd;if(y<0.)discard;
+float th=floor(y*mix(20.,30.,hv)),own=.5+.5*h1(vec2(th,3.)),left=own*(1.06-age*1.2)-u-.18*(1.-y),px=fwidth(left)*1.4+.004,cut=smoothstep(0.,px,left);if(cut<.01)discard;
+float A=1.-u-age*1.25,L=v.x*9.,a=0.;vec3 o=vec3(0.),W=vec3(3.2,3.,2.7),K=c*2.6;
+{
 ${STUFF}
-float nr=smoothstep(14.,60.,1./gl_FragCoord.w);gl_FragColor=vec4(o*tip,a*tip)*nr;}`; // never a pane of light in front of the lens
+}
+ float pw=fwidth(y),lay=smoothstep(.06,.55,y),pow1=mix(.5,.95,sp)*(1.+.2*hv),thin=mix(1.,.45,smoothstep(.15,.9,u));
+ o=min(o,vec3(2.6))*lay*.42+c*c*(.35+1.5*y*y)*lay*(1.-.5*u);a=max(a*lay,(.4+.3*y)*lay);/* the colour is a body, not a haze */
+ float w0=.875-.075*thin*(.5+.5*sp),hot=smoothstep(w0-pw-.02,w0+.02,y)*(1.-smoothstep(.875,.875+pw,y));o=mix(o,vec3(5.6,5.3,4.7),hot);a=mix(a,1.,hot);
+ float ink=smoothstep(.875,.875+pw,y),steel=smoothstep(.972-pw,.972,y);o=mix(o,vec3(.008,.009,.014),ink);o=mix(o,vec3(.62,.74,.9)+c*.25,steel*.8);a=mix(a,.94,ink);
+float nr=smoothstep(14.,60.,1./gl_FragCoord.w);gl_FragColor=vec4(o*pow1,a)*cut*nr;}`; // never a pane of light in front of the lens
 const ta = V(), tb = V(), tc = V(), td = V(), te = V(), tf = V(), ax = V();
 /** from one arm's length to another round the joint: the turn and the reach each go evenly */
-const arc = (p, q, k, o) => { const l = p.length(), m = q.length(), g = p.angleTo(q); ax.crossVectors(p, q); if (ax.lengthSq() < 1e-4 || g > 3) return o.copy(p).lerp(q, k); return o.copy(p).applyAxisAngle(ax.normalize(), g * k).multiplyScalar((l + (m - l) * k) / (l || 1)); };
+const swingAt = (p, q, k, o) => { const l = p.length(), m = q.length(), g = p.angleTo(q); ax.crossVectors(p, q); if (ax.lengthSq() < 1e-4 || g > 3) return o.copy(p).lerp(q, k); return o.copy(p).applyAxisAngle(ax.normalize(), g * k).multiplyScalar((l + (m - l) * k) / (l || 1)); };
+/** 刀光: at this speed of the edge (metres a second) the arc is at its widest and brightest */
+export const TRAIL = { fast: 900 };
 export class Trail {
   constructor(c, n = 18, name = 'sun') {
     this.n = n; this.on = false; this.age = 1; this.h = Array.from({ length: n + 1 }, () => [V(), V()]); this.L = 0; this.S = 3; const R = this.R = (n - 1) * this.S + 1, g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(R * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(R * 4), 2).setUsage(THREE.DynamicDrawUsage));
     const ix = []; for (let i = 0; i < R - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
-    const m = this.mat = new THREE.ShaderMaterial({ defines: { ST: STYLE[name] ?? 0 }, transparent: true, depthWrite: false, side: 2, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { age: { value: 1 }, t: U.uT, c: { value: V(c[0], c[1], c[2]).divideScalar(Math.max(c[0], c[1], c[2], .01)) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: RIB });
+    const m = this.mat = new THREE.ShaderMaterial({ defines: { ST: STYLE[name] ?? 0 }, transparent: true, depthWrite: false, side: 2, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { age: { value: 1 }, sp: { value: 0 }, hv: { value: 0 }, t: U.uT, c: { value: V(c[0], c[1], c[2]).divideScalar(Math.max(c[0], c[1], c[2], .01)) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: RIB });
     this.m = new THREE.Mesh(g, m); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 5; scene.add(this.m);
   }
   /** while the edge cuts, its path is laid down; afterwards the path stays where it was drawn and is eaten from the tail. A frozen moment changes nothing */
-  add(a, b, on, dt, o) {
+  add(a, b, on, dt, o, heavy) {
+    if (dt > 0) { const u = this.mat.uniforms, now = Math.min(1, this.pb ? this.pb.distanceTo(b) / dt / TRAIL.fast : 0); (this.pb ||= V()).copy(b); u.sp.value = Math.max(now, u.sp.value * Math.exp(-5 * dt)); if (on) u.hv.value += ((heavy ? 1 : 0) - u.hv.value) * Math.min(1, dt * 20); }
     /* between two frames a fast edge covers a quarter of a circle: walk it round the shoulder, not straight across */
-    if (on && this.on && dt > 0) { const z = this.h[0]; ta.copy(z[0]).sub(o); tb.copy(z[1]).sub(o); tc.copy(a).sub(o); td.copy(b).sub(o); const n = Math.min(7, Math.ceil(tb.angleTo(td) / .22)); for (let i = 1; i < n; i++) { const k = i / n; this.push(arc(ta, tc, k, te).add(o), arc(tb, td, k, tf).add(o)); } }
+    if (on && this.on && dt > 0) { const z = this.h[0]; ta.copy(z[0]).sub(o); tb.copy(z[1]).sub(o); tc.copy(a).sub(o); td.copy(b).sub(o); const n = Math.min(7, Math.ceil(tb.angleTo(td) / .22)); for (let i = 1; i < n; i++) { const k = i / n; this.push(swingAt(ta, tc, k, te).add(o), swingAt(tb, td, k, tf).add(o)); } }
     this.lay(a, b, on, dt);
   }
   push(a, b) { const H = this.h, N = this.n, z = H[N]; for (let i = N; i > 0; i--) H[i] = H[i - 1]; H[0] = z; z[0].copy(a); z[1].copy(b); this.L = Math.min(N, this.L + 1); }
@@ -164,7 +172,7 @@ export const buzz = ms => { if (inp.touch) try { navigator.vibrate?.(Math.round(
 /** time is only bent briefly and never brought near a stop, except for the blow that ends it */
 export const slowmo = (k, t) => { if (t < 1) { k = Math.min(.8, k + .25); t *= .55; } feel.slow = k; feel.slowT = t; }; export const hitstop = t => feel.stop = Math.max(feel.stop, t);
 export let weather = {}; export const setWeather = w => weather = w; let boltT = 4; const GOLD = [1.5, 1.1, .55];
-export function clearFx() { for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4; p0 = 0; wrap = true; streaks.length = deb.length = 0; rings.forEach(r => { r.t = 0; r.m.visible = false; }); }
+export function clearFx() { for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4; p0 = 0; wrap = true; streaks.length = deb.length = 0; solidClear(); }
 export function updateFx(dt, onBolt) {
   const cp = camera.position; nb = 0;
   if (weather.dust) {
@@ -173,11 +181,11 @@ export function updateFx(dt, onBolt) {
       if (w.petal) { set(5, .16, .2, w.petal, .95, 0, 0, .001, 0).leaf = 1; puff(tp, tv, O1); O1.leaf = 0; } else puff(tp, tv, set(3.5, w.snow ? .09 : .05, w.snow ? .1 : .06, w.ash ? GOLD : w.dust, .85, 0, 1, .001, 0));
     }
   }
-  if (weather.bolt && (boltT -= dt) < 0) { boltT = rand(4, 11); flashSky(rand(.8, 1.6)); onBolt?.(); }
+  if (weather.bolt && (boltT -= dt) < 0) { boltT = rand(4, 11) / weather.bolt; flashSky(rand(.8, 1.6)); onBolt?.(); }
   sendPuffs(); mat.uniforms.uL.value.copy(sun.color).multiplyScalar(sun.intensity * .3); mat.uniforms.uA.value.copy(hemi.color).multiplyScalar(hemi.intensity * .55);
-  for (let i = streaks.length - 1; i >= 0; i--) { const s = streaks[i]; s.t -= dt; if (s.t <= 0) { spare.push(s); streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; } bc[0] = s.c0; bc[1] = s.c1; bc[2] = s.c2; if (s.fly) { s.v.y -= 20 * dt; s.p.addScaledVector(s.v, dt); bar(s.p, tp.copy(s.p).addScaledVector(s.v, -.03), s.w, bc, 6 * Math.min(1, s.t * 4)); } else bar(s.p, s.e, s.w * s.t / s.T, bc, 8); }
-  if (chunks && (deb.length || chunks.count || plates.count)) { let nc = 0, np = 0; for (let i = deb.length - 1; i >= 0; i--) { const d = deb[i]; d.t -= dt; if (d.t < 0) { lost.push(d); deb[i] = deb[deb.length - 1]; deb.pop(); continue; } d.v.y -= 26 * dt; d.p.addScaledVector(d.v, dt); const g = phys.ground(d.p.x, d.p.z) + d.s * (d.pl ? .3 : .6); if (d.p.y < g) { d.p.y = g; if (d.v.y < -14 && Math.random() < .5) dust(d.p, d.s * 14, 2, weather.dust || [.6, .5, .4]); d.v.multiplyScalar(.45); d.v.y = Math.abs(d.v.y); d.w.multiplyScalar(.5); } const a = d.w.length() * dt; if (a > 1e-4) d.q.premultiply(qa.setFromAxisAngle(tp.copy(d.w).normalize(), a)); } for (let i = 0; i < deb.length; i++) { const d = deb[i]; m4.compose(d.p, d.q, sc.copy(d.k).multiplyScalar(d.s * Math.min(1, d.t * 1.6))); d.pl ? plates.setMatrixAt(np++, m4) : chunks.setMatrixAt(nc++, m4); } chunks.count = nc; plates.count = np; if (nc) chunks.instanceMatrix.needsUpdate = true; if (np) plates.instanceMatrix.needsUpdate = true; }
-  stars(dt); for (const r of rings) if (r.t > 0) { r.t -= dt; const k = 1 - Math.max(0, r.t) / r.T; r.m.scale.setScalar(r.r * (1 - (1 - k) ** 3) + .01); const z = r.k * (1 - k) ** 1.5; r.m.material.color.setRGB(r.c0 * z, r.c1 * z, r.c2 * z); if (r.t <= 0) r.m.visible = false; }
+  for (let i = streaks.length - 1; i >= 0; i--) { const s = streaks[i]; s.t -= dt; if (s.t <= 0) { spare.push(s); streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; } bc[0] = s.c0; bc[1] = s.c1; bc[2] = s.c2; if (s.fly) { s.v.y -= 95 * dt; const dg = Math.exp(-1.5 * dt); s.v.x *= dg; s.v.z *= dg; s.p.addScaledVector(s.v, dt); if (s.p.y < .6 && s.v.y < 0) { s.p.y = .6; s.v.y *= -.42; s.v.x *= .7; s.v.z *= .7; } /* white while young, then orange, then red */ const y0 = s.t / s.T; if (y0 < .45) { bc[1] *= .45 + y0; bc[2] *= .2 + y0; } bar(s.p, tp.copy(s.p).addScaledVector(s.v, -.042), s.w, bc, 7 * Math.min(1, s.t * 5)); } else bar(s.p, s.e, s.w * s.t / s.T, bc, 8); }
+  if (chunks && (deb.length || chunks.count || plates.count)) { let nc = 0, np = 0; for (let i = deb.length - 1; i >= 0; i--) { const d = deb[i]; d.t -= dt; if (d.t < 0) { lost.push(d); deb[i] = deb[deb.length - 1]; deb.pop(); continue; } d.v.y -= 88 * dt; d.p.addScaledVector(d.v, dt); const g = phys.ground(d.p.x, d.p.z) + d.s * (d.pl ? .3 : .6); if (d.p.y < g) { d.p.y = g; if (d.v.y < -14 && Math.random() < .5) dust(d.p, d.s * 14, 2, weather.dust || [.6, .5, .4]); d.v.multiplyScalar(.5); d.v.y = Math.abs(d.v.y); if (d.v.y < 3) d.v.y = 0; d.w.multiplyScalar(.5); } const a = d.w.length() * dt; if (a > 1e-4) d.q.premultiply(qa.setFromAxisAngle(tp.copy(d.w).normalize(), a)); } for (let i = 0; i < deb.length; i++) { const d = deb[i]; m4.compose(d.p, d.q, sc.copy(d.k).multiplyScalar(d.s * Math.min(1, d.t * 1.6))); d.pl ? plates.setMatrixAt(np++, m4) : chunks.setMatrixAt(nc++, m4); } chunks.count = nc; plates.count = np; if (nc) chunks.instanceMatrix.needsUpdate = true; if (np) plates.instanceMatrix.needsUpdate = true; }
+  solidStep(dt);
   for (const l of lights) l.intensity *= Math.exp(-9 * dt); feel.trauma = Math.max(0, feel.trauma - dt * 1.5);
 }
 export function flushBars() { if (!nb && !bars.count) return; bars.count = nb; if (!nb) return; bars.instanceMatrix.clearUpdateRanges(); bars.instanceMatrix.addUpdateRange(0, nb * 16); bars.instanceColor.clearUpdateRanges(); bars.instanceColor.addUpdateRange(0, nb * 3); bars.instanceMatrix.needsUpdate = bars.instanceColor.needsUpdate = true; }

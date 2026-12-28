@@ -2,6 +2,6 @@
   "name": "巨骸", "short_name": "巨骸", "lang": "zh-Hant",
   "start_url": "./index.html", "scope": "./",
   "display": "fullscreen", "display_override": ["fullscreen", "standalone"], "orientation": "any",
-  "background_color": "#07090c", "theme_color": "#07090c",
+  "background_color": "#05070b", "theme_color": "#05070b",
   "icons": [{ "src": "assets/icon180.png", "sizes": "180x180", "type": "image/png" }, { "src": "assets/icon512.png", "sizes": "512x512", "type": "image/png" }]
 }

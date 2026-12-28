@@ -32,7 +32,7 @@ if __name__ == '__main__':
             sc = setup(n, tex, True); pose(uarmL=(-12, -12, 0), uarmR=(-12, 12, 0), farmL=(-30, 0, 0), farmR=(-30, 0, 0), handR=(12, 0, 0)); light('AREA', (-150, -190, 210), (0, 0, 60), 1.5e6, (1, .93, .84), 120); light('AREA', (190, 60, 150), (0, 0, 70), 1.6e6, (.55, .75, 1), 90); light('AREA', (-60, 220, 170), (0, 0, 70), 1.2e6, (1, .8, .6), 90)
             I = [shoot(sc, f'{out}/_{n}{i}.png', c, (0, 0, 66), (520, 640), 54, 16, False).convert('RGB') for i, c in enumerate(((80, -245, 74), (258, 20, 74), (-110, 240, 100)))]; o = Image.new('RGB', (1560, 640)); [o.paste(q, (i * 520, 0)) for i, q in enumerate(I)]; o.save(f'{out}/turn_{n}.jpg', quality=88)
         else:
-            sc = setup(n, tex, False); pose(**GUARD); z, d, x = CAM.get(n, (88, 1, 0)); c = V3((x + 38 * d, -128 * d, z - 9))
+            sc = setup(n, tex, False); pose(**GUARD); z, d, x = CAM.get(n, (88, 1, 0)); z += 6; d *= .86; c = V3((x + 38 * d, -128 * d, z - 9))
             light('AREA', (-46, -150, 170), (0, 0, 88), 4.2e5, (1, .95, .9), 50); light('AREA', (120, 46, 128), (0, 0, 88), 1.5e6, (.35, .62, 1), 44); light('AREA', (-120, 40, 116), (0, 0, 86), 1.5e6, (1, .46, .18), 44); light('AREA', (0, 110, 190), (0, 0, 100), 6e5, (1, 1, 1), 50)
             im = shoot(sc, f'{out}/_{n}.png', c, (x, 0, z), (int(1280 * K), int(1440 * K)), 50, 40, True).convert('RGBA').resize((640, 720), Image.LANCZOS); rgb = im.convert('RGB'); A = im.getchannel('A'); hi = rgb.point(lambda p: max(0, p - 185) * 2.4)
             for r in (3, 9): rgb = ImageChops.screen(rgb, hi.filter(ImageFilter.GaussianBlur(r)).point(lambda p: int(p * .42)))
