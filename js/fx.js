@@ -65,7 +65,7 @@ export function inkSplash(p, dir, theme, k = 1) {
 const dr0 = V(), dr1 = V();
 /** a welder's rain and the arc that made it: long hot wires of orange metal, and for a twentieth of a second a hard white ring */
 export function weld(p, n, k = 1, col) {
-  const l = 1 / Math.max(.001, n.length()), N0 = Math.min(cnt(34 * k + 8), 78); for (let i = 0; i < N0; i++) { r3(150 + 60 * k, tv).addScaledVector(n, l * rand(40, 170) * (.7 + .3 * k)); tv.y += rand(0, 60); const h = Math.random(); if (col) { const w = h ** 3; SL[0] = 1.5 * (col[0] + (1 - col[0]) * w); SL[1] = 1.5 * (col[1] + (1 - col[1]) * w); SL[2] = 1.5 * (col[2] + (1 - col[2]) * w); } else { SL[0] = 1.5; SL[1] = .42 + .62 * h * h; SL[2] = .05 + .5 * h ** 4; } streak(tp.copy(p).add(r3(4, dr0)), tv, null, rand(.35, 1.05), SL, rand(.16, .42)); }
+  const l = 1 / Math.max(.001, n.length()), N0 = Math.min(cnt(34 * k + 8), 78); for (let i = 0; i < N0; i++) { r3(150 + 60 * k, tv).addScaledVector(n, l * rand(40, 170) * (.7 + .3 * k)); tv.y += rand(0, 60); const h = Math.random(); if (col && i % 3 === 0) { const w = h ** 3; SL[0] = 1.5 * (col[0] + (1 - col[0]) * w); SL[1] = 1.5 * (col[1] + (1 - col[1]) * w); SL[2] = 1.5 * (col[2] + (1 - col[2]) * w); } else { SL[0] = 1.5; SL[1] = .42 + .62 * h * h; SL[2] = .05 + .5 * h ** 4; } streak(tp.copy(p).add(r3(4, dr0)), tv, null, rand(.35, 1.05), SL, rand(.16, .42)); }
   puff(p, ZERO, set(.05, 3 * k + 2, 6 * k + 3, INK.gold, .3, 1, 1, 1, 0)); for (let i = 0; i < 2; i++) { r3(1, tv).normalize(); arc(p, tp.copy(p).addScaledVector(tv, rand(16, 34) * k), 1); }
 }
 /** what flies out of the one that was hit is what the one who hit is made of. l wires, s soft lumps, f leaves, b current, r rubble: [how many, colour, speed, size, how it falls] */
@@ -104,7 +104,7 @@ float q=fract(L*1.9-t*2.6),up=q<.72?q/.72:(1.-q)/.28,top=.66+.34*up,s=smoothstep
 #elif ST==2
 float s=smoothstep(0.,.25,A);o=(K*1.3+W*.3)*s*(ln(y,.97,.018)+ln(y,.84,.013)*step(.12,fract(L*1.7))+ln(y,.7,.012)*step(.3,fract(L*2.3+.4))+ln(y,.54,.01)*step(.5,fract(L*1.3)))+W*ln(y,.97,.01)*s+K*.13*s*y;
 #elif ST==3
-float n=ns(vec2(L*1.3-t*2.,y*5.)),m=smoothstep(.0,.22,A+(n-.5)*.6)*smoothstep(.12,.5,y);a=.9*m;o=vec3(.012,0.,.02)*m+vec3(3.6,.25,.3)*(ln(y,.95,.03)*smoothstep(0.,.2,A)+m*(1.-m)*2.2);
+float n=ns(vec2(L*.7-t*2.,y*34.))*.7+ns(vec2(L*2.1-t*3.,y*80.))*.3,s=smoothstep(0.,.25,A),th=smoothstep(.02,.1,n-.34-(1.-y)*.75-(1.-s)*.4)*smoothstep(.2,.5,y);/* a hundred wires drawn off one edge */a=.55*th*s;o=(mix(vec3(.5,.01,.02),vec3(3.2,.35,.22),smoothstep(.55,.95,y))*th+vec3(5.,3.6,2.8)*ln(y,.965,.014))*s;
 #elif ST==4
 float n=ns(vec2(L*1.1-t*5.,y*4.-t*3.))*.65+ns(vec2(L*2.7,y*9.-t*8.))*.35,q=A*1.15+(n-.5)*1.25-(1.-y)*.45,m=smoothstep(.0,.2,q);o=mix(vec3(.75,.05,.01),mix(vec3(1.5,.42,.03),vec3(2.3,1.35,.35),smoothstep(.7,1.35,q)),smoothstep(.1,.5,q))*m;a=.55*smoothstep(-.28,.02,q)*(1.-m);
 #elif ST==5

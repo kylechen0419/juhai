@@ -69,10 +69,10 @@ const wave = new Pool(14, lip, new THREE.ShaderMaterial({ transparent: true, dep
 // ---------- 4. the seal: what is stamped on the air where a blow lands. Twelve shapes, one to a machine, each a flat piece of its paint with an ink edge. It does not fade: it opens, stands for an instant, and is eaten away
 const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(3)},${c.g.toFixed(3)},${c.b.toFixed(3)})`; }, tab = k => `vec3[12](${Object.values(LIV).map(c => lin(c[k])).join(',')})`;
 const card = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; })();
-const seal = new Pool(8, card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC },
-  // it faces the lens; its x is the way the blow went, as seen in the picture
+const seal = new Pool(8, card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC },
+  // it stands behind the two of them and faces the lens; its x is the way the blow went, as seen in the picture
   vertexShader: `${HEAD}varying vec2 v;varying vec3 vK;void main(){float t=(uC-iP.w)/iC.w;if(t<0.||t>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}vec2 x=(viewMatrix*vec4(iD.xyz,0.)).xy;x=length(x)>.05?normalize(x):vec2(1.,0.);int S=int(iX.x+.5);if(S==1||S==3||S==7||S==11)x=vec2(1.,0.);if(S==7)x=vec2(.94,.34);
-   v=position.xy*1.12;vK=vec3(t,iX.x,iX.y);vC=iC.rgb;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=(x*v.x+vec2(-x.y,x.x)*v.y)*iD.w;float l=length(m.xyz);m.xyz*=max(.3,1.-30./l);gl_Position=projectionMatrix*m;}`,
+   v=position.xy*1.12;vK=vec3(t,iX.x,iX.y);vC=iC.rgb;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=(x*v.x+vec2(-x.y,x.x)*v.y)*iD.w;float l=length(m.xyz);m.xyz*=1.+26./l;gl_Position=projectionMatrix*m;}`,
   fragmentShader: `varying vec2 v;varying vec3 vK,vC;${NOISE}
    const vec3 PA[12]=${tab('a')};const vec3 PB[12]=${tab('b')};const vec3 PD[12]=${tab('d')};const vec3 PL[12]=${tab('l')};
    mat2 rt(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
@@ -103,18 +103,49 @@ const seal = new Pool(8, card, new THREE.ShaderMaterial({ transparent: true, dep
     c=mix(c,vec3(3.2,3.1,2.9),(1.-smoothstep(.0,.16,t))*(S==3?.35:.85));
     gl_FragColor=vec4(mix(vec3(.006,.005,.008),c,in0),1.)*out0;}` }), 10);
 /** 命中印: a radius of k times the size of the blow */
-export const SEAL = { k: .95, T: .3 };
+export const SEAL = { k: .62, T: .24, from: 36 };
+// ---------- 5. what a blow breaks off: torn steel that tumbles, falls and bounces, and wires of hot metal among it. Solid, lit, and hidden by whatever stands in front of it.
+// Where each piece is follows from its age alone, so the processor never touches it again
+const NS = 46, NW = 54, shards = (() => {
+  let q = 7; const R = () => (q = (q * 16807) % 2147483647) / 2147483647, p = [], n = [], a = [], b = [], v = [V(), V(), V()], e = V(), f = V(), way = o => { do o.set(R() * 2 - 1, R() * 2 - 1, R() * 2 - 1); while (o.lengthSq() > 1 || o.lengthSq() < .01); return o.normalize(); }, d = V(), ax = V();
+  const tri = (A, B, C, s, r) => { e.subVectors(B, A); f.subVectors(C, A); e.cross(f).normalize(); for (const c of [A, B, C]) { p.push(c.x, c.y, c.z); n.push(e.x, e.y, e.z); a.push(...s); b.push(...r); } };
+  for (let i = 0; i < NS; i++) { // a splinter: a crooked spindle of four sides, or a bent flake
+    const s = [...way(d).toArray(), .35 + .65 * R()], big = R() ** 3, r = [...way(ax).toArray(), (i + .5) / NS], L = .5 + 1.3 * big, w = (.22 + .3 * R()) * L, h = (.08 + .16 * R()) * L, T = [V(L, 0, 0), V(-L * (.5 + .5 * R()), 0, 0)], M = [[1, 0], [0, 1], [-.8, .1], [.1, -1]].map(([y, z]) => V((R() - .5) * L * .7, y * w, z * h)); for (let k = 0; k < 4; k++) { tri(T[0], M[k], M[(k + 1) % 4], s, r); tri(T[1], M[(k + 1) % 4], M[k], s, r); } }
+  for (let i = 0; i < NW; i++) { const s = [...way(d).toArray(), .3 + .7 * R() ** .6], r = [R(), R(), 0, 1 + (i + .5) / NW]; for (const [A, B] of [[V(0, 1, 0), V(0, -.5, .87)], [V(0, -.5, .87), V(0, -.5, -.87)], [V(0, -.5, -.87), V(0, 1, 0)]]) tri(V(1, 0, 0), A, B, s, r); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aN', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(a, 4)); g.setAttribute('aR', new THREE.Float32BufferAttribute(b, 4)); return g;
+})();
+const shard = new Pool(7, shards, new THREE.ShaderMaterial({ side: 2, forceSinglePass: true, uniforms: { uC },
+  vertexShader: `${HEAD}attribute vec3 aN;attribute vec4 aS,aR;varying vec3 vN,vV,vP;varying vec2 vH;
+   float fly(float v,float d,float t){return v*(1.-exp(-d*t))/d;}
+   /* thrown from a height h with speed v: down, up again with a third of it, down, and then it lies there */
+   float fall(float h,float v,float G,float t,out float rest){float t1=(v+sqrt(v*v+2.*G*h))/G,u=.34*(G*t1-v),t2=t1+2.*u/G;rest=step(t2,t);return t<t1?h+v*t-.5*G*t*t:t<t2?u*(t-t1)-.5*G*(t-t1)*(t-t1):0.;}
+   void main(){float t=uC-iP.w,L=iC.w,wire=step(1.,aR.w),id=aR.w-wire,q=fract(sin(id*91.7+iX.y)*437.5);gl_Position=vec4(2.,2.,2.,1.);vN=vV=vC=vP=vec3(0.);vH=vec2(0.);if(t<0.||t>=L||id>iX.z)return;${AXES}
+    /* most of it goes on the way the blow went, a little is spat back */
+    vec3 e=normalize(vec3(aS.x*.8+.55,aS.y*.85+.22,aS.z*.8)),d=X*e.x+Y*e.y+Z*e.z;float hh=max(iP.y-.4,1.),rest;vec3 w;
+    if(wire<.5){float sp=aS.w*(26.+iD.w*2.6),life=L*(.55+.45*q);if(t>life)return;vec3 v=d*sp;float y=fall(hh,v.y+16.,118.,t,rest);w=vec3(iP.x+fly(v.x,1.1,t),y+.4,iP.z+fly(v.z,1.1,t));
+     float an=(6.+15.*q)*(1.-exp(-2.2*t))/2.2*1.4,c=cos(an),s=sin(an);vec3 k=aR.xyz,o=position*(.75+iD.w*.072)*(1.-smoothstep(life*.75,life,t));o=o*c+cross(k,o)*s+k*dot(k,o)*(1.-c);vN=aN*c+cross(k,aN)*s+k*dot(k,aN)*(1.-c);w+=o;vH=vec2(0.,exp(-t*(4.5+6.*q)));vP=vec3(floor(iX.w+.5),q,length(position));}
+    else{float sp=aS.w*(95.+iD.w*6.2),life=.2+.6*q*L;if(t>life)return;vec3 v=d*sp;float len=.011+.02*q,b=max(0.,t-len),k;vec3 A=vec3(iP.x+fly(v.x,3.2,t),fall(hh,v.y*.62+10.,105.,t,rest)+.4,iP.z+fly(v.z,3.2,t)),B=vec3(iP.x+fly(v.x,3.2,b),fall(hh,v.y*.62+10.,105.,b,k)+.4,iP.z+fly(v.z,3.2,b));
+     vec3 D=A-B;float l=max(length(D),.4);D/=l;vec3 u=normalize(cross(D,cameraPosition-A)),n=cross(D,u);float wd=(.2+.34*aR.y)*(1.-t/life)+.05;w=mix(B,A,position.x)+(u*position.y+n*position.z)*wd;vH=vec2(1.,(1.-t/life)*(.55+.45*q));}
+    vV=cameraPosition-w;vC=iC.rgb;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
+  fragmentShader: `varying vec3 vN,vV,vC,vP;varying vec2 vH;const vec3 PA[12]=${tab('a')};
+   /* the colour of iron by its heat: white, yellow, orange, cherry, black */
+   vec3 heat(float h){return vec3(5.,4.3,3.2)*smoothstep(.62,.95,h)+vec3(3.6,1.35,.2)*smoothstep(.22,.62,h)+vec3(1.3,.12,.015)*smoothstep(.04,.4,h);}
+   void main(){if(vH.x>.5){gl_FragColor=vec4(mix(heat(vH.y),vC*2.6*vH.y,.22),1.);}else{vec3 V=normalize(vV),N=normalize(vN);if(dot(N,V)<0.)N=-N;vec3 R=reflect(-V,N);int S=int(vP.x);
+    vec3 base=vP.y>.45?PA[S]*.55:vec3(.16,.165,.18);float k=max(dot(N,normalize(vec3(-.35,.86,.4))),0.),up=R.y*.5+.5,strip=smoothstep(.86,.93,R.y)+.6*smoothstep(.1,.0,abs(R.y-.28))*step(0.,R.x);
+    vec3 c=base*(.18+1.1*k)+mix(vec3(.05),base+.1,.6)*(strip*2.6+.35*up*up)+vC*.25*pow(1.-max(dot(N,V),0.),3.);gl_FragColor=vec4(c*(1.-.6*vH.y)+heat(vH.y*(.72+.4*vP.y)),1.);}
+    }` }), 3);
 const FLATD = V(0, 1, 0);
 export const ring = (p, r, T = .7, c = [1, .6, .3], k = 2) => wave.put(p, FLATD, r, c[0] * k * .8, c[1] * k * .8, c[2] * k * .8, T, 0, 1);
 
 const norm = [0, 0, 0], full = c => { const q = 1 / Math.max(c[0], c[1], c[2], .01); norm[0] = .05 + c[0] * q; norm[1] = .05 + c[1] * q; norm[2] = .05 + c[2] * q; return norm; };
 /** the mark of a blow. s: how big in metres, d: which way it went, st: whose stuff it is made of, air: how much of a horn it drives ahead (0 none) */
-export const star = (p, s, col, d, T = .2, st = 0, air = clamp((s - 11) / 22), mark = 1) => {
+export const star = (p, s, col, d, T = .2, st = 0, air = clamp((s - 11) / 22), mark = 1, who = st) => {
   const c = full(col), n = HITFX.needle * (s > 30 ? 1.35 : 1), L = clamp((n + HITFX.fade) * FR * Math.min(1.15, T / .2), .1, .14), z = s * HITFX.reach; needle.put(p, d, z * 1.18, c[0], c[1], c[2], L, st, n * FR / L); if (air > 0) cone.put(p, d, z * (1.15 + .35 * air), c[0], c[1], c[2], HITFX.cone * FR * (.8 + .7 * air) * Math.min(1, T / .16), st, .55 + .75 * air);
-  if (mark && s >= 13) seal.put(p, d, 5 + s * SEAL.k, c[0], c[1], c[2], SEAL.T * (.72 + .5 * clamp((s - 13) / 30)), st, 1);
+  if (!mark || s < 8) return; { const k = clamp((s - 8) / 34); shard.put(p, d, s, c[0], c[1], c[2], .7 + .9 * k, st, .16 + .84 * k); shard.A[(shard.i + shard.n - 1) % shard.n * 16 + 15] = who; }
+  if (s >= SEAL.from) seal.put(p, d, 4 + s * SEAL.k, c[0], c[1], c[2], SEAL.T, st, 1);
 };
-export const solidStep = dt => { uC.value += dt; needle.tick(); cone.tick(); wave.tick(); seal.tick(); };
-export const solidClear = () => { needle.clear(); cone.clear(); wave.clear(); seal.clear(); };
+export const solidStep = dt => { uC.value += dt; needle.tick(); cone.tick(); wave.tick(); seal.tick(); shard.tick(); };
+export const solidClear = () => { needle.clear(); cone.clear(); wave.clear(); seal.clear(); shard.clear(); };
 
 // ================================================================== the bodies of the great strokes
 export const ARC = 0, FLOOR = 1, PILLAR = 2, DASH = 3, BURST = 4;

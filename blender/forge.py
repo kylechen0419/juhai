@@ -186,4 +186,4 @@ def setup(G):
         for (p, mt), g in m.geo.items():      # chin clear of the breast, seen from below too
             if p == 'head': g[0][:] = [V3((v[0] * 1.06, (v[1] - .4) * 1.06 - 1.4, 97 + (v[2] - 97) * 1.06 + 2.3)) for v in g[0]]
         for i in range(3): m.cyl('torso', ('gunm', 'steel', 'brass')[i], (0, .2 - i * .3, 96.6 + i * .9), (0, .1 - i * .3, 97.4 + i * .9), 2.5, seg=18, bv=.1)
-    G.update(tank=tank, lance=lance, forge_hand=hand, skin=skin, octa=octa)
+    G.update(tank=tank, lance=lance, forge_hand=hand, king_link=link, skin=skin, octa=octa)

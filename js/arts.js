@@ -1,7 +1,7 @@
 // What the thirty-six skills and the twelve arts do besides moving a body: things thrown, grown, called down. All of it lives in a fixed pool of records.
 import { V, clamp, lerp, rand, TAU, U, angDiff, biome } from './core.js';
 import { phys } from './phys.js';
-import { near, topple, floorAt } from './world.js';
+import { near, topple, floorAt, IN } from './world.js';
 import { bar, spark, boom, dust, ring, shake, light, puff, ZERO, slowmo, debris, punch, buzz, feel } from './fx.js';
 import { play, HULL } from './audio.js';
 import { prop, along, spin, water } from './props.js';
@@ -18,7 +18,7 @@ const flat = (o, p) => Math.hypot(o.p.x - p.x, o.p.z - p.z);
 // ---- how each kind of blow is told to the rules
 const K = {
   proj: { proj: 1, light: 1, en: 2 }, disc: { proj: 1, side: 'R', en: 7 }, discB: { proj: 1, side: 'L', en: 7 }, nova: { proj: 1, heavy: 1, side: 'N', en: 6 }, spike: { proj: 1, root: 1.15, side: 'U', nail: 1, en: 6 }, tick: { proj: 1, light: 1, en: 0, sup: 1 }, end: { proj: 1, heavy: 1, up: 190, en: 0, sup: 1, fin: 1 }, slam: { proj: 1, heavy: 1, up: 120, en: 0, sup: 1, fin: 1, red: 1 },
-  sword: { proj: 1, light: 1, en: 3 }, swordL: { proj: 1, side: 'N', en: 6 }, rock: { proj: 1, heavy: 1, up: 80, en: 8 }, pillar: { proj: 1, up: 235, en: 8, side: 'U' }, spout: { proj: 1, up: 215, en: 8, side: 'U' }, chain: { proj: 1, side: 'N', en: 6, pull: 1 }, tent: { proj: 1, root: 1.1, en: 6, side: 'N', pull: 1 }, moon: { proj: 1, light: 1, en: 3 }, moth: { proj: 1, light: 1, en: 1 }, feather: { proj: 1, light: 1, en: 2, fire: 1 }, gust: { proj: 1, side: 'N', en: 5, kb: 2.1 }, petal: { proj: 1, light: 1, en: 2 }, petalE: { proj: 1, heavy: 1, en: 4, side: 'U' }, hole: { proj: 1, light: 1, en: 1 }, quake: { proj: 1, heavy: 1, side: 'N', en: 5, low: 1 }, thrown: { heavy: 1, up: 70, grab: 1, en: 14, fin: 1 }, bite: { grab: 1, light: 1, en: 5, frost: 1 }, biteE: { grab: 1, heavy: 1, up: 90, en: 8, frost: 2, fin: 1 }, ice: { proj: 1, light: 1, en: 0, sup: 1, frost: 1 },
+  kthrow: { proj: 1, light: 1, en: 3 }, kback: { proj: 1, light: 1, en: 3 }, kbackL: { proj: 1, heavy: 1, up: 170, side: 'U', en: 6 }, sword: { proj: 1, light: 1, en: 3 }, swordL: { proj: 1, side: 'N', en: 6 }, rock: { proj: 1, heavy: 1, up: 80, en: 8 }, pillar: { proj: 1, up: 235, en: 8, side: 'U' }, spout: { proj: 1, up: 215, en: 8, side: 'U' }, chain: { proj: 1, side: 'N', en: 6, pull: 1 }, tent: { proj: 1, root: 1.1, en: 6, side: 'N', pull: 1 }, moon: { proj: 1, light: 1, en: 3 }, moth: { proj: 1, light: 1, en: 1 }, feather: { proj: 1, light: 1, en: 2, fire: 1 }, gust: { proj: 1, side: 'N', en: 5, kb: 2.1 }, petal: { proj: 1, light: 1, en: 2 }, petalE: { proj: 1, heavy: 1, en: 4, side: 'U' }, hole: { proj: 1, light: 1, en: 1 }, quake: { proj: 1, heavy: 1, side: 'N', en: 5, low: 1 }, thrown: { heavy: 1, up: 70, grab: 1, en: 14, fin: 1 }, bite: { grab: 1, light: 1, en: 5, frost: 1 }, biteE: { grab: 1, heavy: 1, up: 90, en: 8, frost: 2, fin: 1 }, ice: { proj: 1, light: 1, en: 0, sup: 1, frost: 1 },
 };
 // ================================================= things in flight. Each returns true when it is over
 export const SHOT = {
@@ -43,6 +43,24 @@ export const SHOT = {
     else if (s.n === 2) { const S = f.T, sd = s.slot % 2 ? -1 : 1, x = sd * (s.slot > 1 ? 26 : 17); b.set(x, 24, -13); S.at('torso', b, c); const k = clamp((s.t - .45) / 1.5); if (k > 0) { s.p.lerp(c, 1 - Math.exp(-(1 + 9 * k) * dt)); s.v.set(0, -1, 0).lerp(e.subVectors(c, s.p), 1 - k); } else { s.p.addScaledVector(s.v, dt); s.v.multiplyScalar(Math.exp(-3 * dt)); } if (k >= 1) { D.sheathe(f, s.slot); return true; } }
     else return s.t > .15;
     prop('sword', s.p, along(s.v, s.n === 2 ? s.t * 9 : 0), .95, .95, .95, s.tint); return false;
+  },
+  /** a sword off the king's wheel. 0 thrown, 1 standing in the floor, 2 on its way home, 4 hanging over somebody with seven others */
+  kblade(D, s, dt) {
+    s.t += dt; const f = s.f, o = s.o, hitZ = (z0, z1, y) => (z0 - o.p.z) * (z1 - o.p.z) <= 0 && y > o.p.y + o.T.y - 6 && y < o.p.y + o.T.y + 128;
+    if (s.n === 0) {
+      b.subVectors(s.b, s.p); if (s.t < 0) { s.p.copy(s.a); s.p.y += (s.t + .16) * 60; s.v.copy(b); } else { const z0 = s.p.z; s.v.copy(b).normalize(); s.p.addScaledVector(s.v, Math.min(dt * 470, s.p.distanceTo(s.b))); bar(a.copy(s.p).addScaledVector(s.v, -40), c.copy(s.p).addScaledVector(s.v, -110), 1.1, f.kit.glow, 4);
+        if (!s.hit && hitZ(z0, s.p.z, s.p.y)) { s.hit = 1; const r = D.strike(f, o, s.dmg, K.kthrow, c.set(o.p.x, clamp(s.p.y, o.p.y + 30, o.p.y + 100), o.p.z)); if (r !== 'hit' && r !== 'miss') { /* turned aside: it drops on the near side */ s.b.set(s.b.x, 0, s.p.z - Math.sign(s.v.z) * (24 + s.slot % 3 * 9)); s.b.y = gnd(s.b.x, s.b.z); s.p.copy(s.b).setY(s.b.y + 14); } }
+        if (s.p.distanceTo(s.b) < 2) { s.n = 1; s.t = 0; s.x = s.slot * .9; s.v.y = -1; s.v.z = Math.sign(s.v.z) * (.3 + s.slot % 3 * .12); s.v.x = (s.slot % 3 - 1) * .22; s.v.normalize(); s.p.copy(s.b); spark(s.p, 9, 80, HOT.gold); debris(s.p, 3, 34, 6); dust(s.p, 9, 2, biome.dust); play('clang', s.p, .9 + s.slot % 3 * .14, .7, 'steel', 'steel'); shake(.1); } }
+    } else if (s.n === 1) { if (s.t > 10) { s.n = 2; s.t = -.1; s.hit = 1; } }
+    else if (s.n === 2) {
+      f.T.at('torso', a.set(0, 38, -15), e); if (s.t < 0) { s.p.x = s.b.x + rand(-.5, .5); } else { if (s.big === 0) { s.big = 1; spark(s.b, 6, 70, HOT.gold); play('swing', s.p, 1.9, .8); } const z0 = s.p.z, l = b.subVectors(e, s.p).length(); s.v.lerp(b.multiplyScalar(-1 / (l || 1)), 1 - Math.exp(-14 * dt)); s.p.addScaledVector(b, -Math.min(l, dt * (260 + 900 * s.t))); bar(a.copy(s.p).addScaledVector(b, 26), c.copy(s.p).addScaledVector(b, 100), 1.1, f.kit.glow, 4);
+        if (!s.hit && hitZ(z0, s.p.z, s.p.y)) { s.hit = 1; D.strike(f, o, s.dmg, s.last ? K.kbackL : K.kback, c.set(o.p.x, clamp(s.p.y, o.p.y + 30, o.p.y + 100), o.p.z)); }
+        if (l < 16 || s.t > 1.6) { f.lay(f.out & ~(1 << s.slot)); spark(e, 5, 60, HOT.gold); play('clang', e, 1.3 + s.slot * .05, .4, 'steel', 'steel'); return true; } }
+    } else {
+      const y = gnd(o.p.x, o.p.z), q = clamp(s.t / .6), E = q * q * (3 - 2 * q), R = 62, t = s.w + s.t * 1.1; if (s.t < s.T) { b.set(o.p.x + Math.sin(t) * R, y + 178, o.p.z + Math.cos(t) * R); s.p.copy(s.a).lerp(b, E); s.p.y += Math.sin(q * Math.PI) * 46; s.v.lerp(b.set(o.p.x - s.p.x, y + 40 - s.p.y, o.p.z - s.p.z).normalize(), .2); s.b.set(o.p.x + Math.sin(t) * 26, 0, o.p.z + Math.cos(t) * 58 + (Math.sign(o.p.z - f.p.z) || 1) * 46); s.b.z = clamp(s.b.z, -IN + 8, IN - 8); s.b.y = gnd(s.b.x, s.b.z); }
+      else { s.v.subVectors(s.b, s.p); const l = s.v.length(); s.v.divideScalar(l || 1); s.p.addScaledVector(s.v, Math.min(l, dt * 1500)); bar(s.p, a.copy(s.p).addScaledVector(s.v, -90), 1.3, f.kit.glow, 4); if (l < 30) { s.n = 1; s.t = 0; s.v.lerp(b.set(0, -1, 0), .4).normalize(); s.p.copy(s.b); spark(s.p, 10, 100, HOT.gold); debris(s.p, 4, 50, 9); play('clang', s.p, .8 + s.slot * .05, .8, 'steel', 'steel'); if (s.last) { D.quake(a.set(o.p.x, y + 1, o.p.z), 104, f, 0); slowmo(.25, .5); shake(.8); } else shake(.22); if (Math.abs(o.p.z - s.b.z) < 112) D.strike(f, o, s.dmg, s.last ? K.slam : K.tick, o.chest(c)); } }
+    }
+    /* a sword is held by its point where it stands, by its middle where it flies */ d.copy(s.p).addScaledVector(s.v, s.n === 1 || s.n === 2 && s.t < 0 ? -52 : -26); prop('kblade', d, along(s.v, s.n === 1 ? .5 + s.slot : s.slot + (s.n === 2 ? s.t * 16 : 0)), 1.62); return false;
   },
   /** four into one. It comes down where they stand */
   great(D, s, dt) { s.t += dt; const o = s.o, k = clamp(s.t / .32), y = gnd(s.p.x, s.p.z); if (s.t < 0) { s.p.x += (o.p.x - s.p.x) * Math.min(1, dt * 7); s.p.z += (o.p.z - s.p.z) * Math.min(1, dt * 7); const q = 1 + s.t / 1.1; for (let i = 0; i < 4; i++) { const t = i / 4 * TAU + q * q * 13, R = 70 * (1 - q) + 1; prop('sword', a.set(s.p.x + Math.sin(t) * R, y + 210 + q * 40, s.p.z + Math.cos(t) * R), along(b.set(0, -1, 0), t), 1 + q * 3.6, 1 + q * 3.6, 1 + q * 3.6); } light(a, s.f.kit.glow, 16000 * q, 420); if (rand() < .6) ring(a.set(s.p.x, y + 2, s.p.z), 44 * (1.5 - q), .22, s.f.kit.glow, 2); return false; }
@@ -103,6 +121,12 @@ K.novaF = { ...K.nova, fire: 1 };
 const at = (q, t) => { if (q.t < t || q.ev > t) return false; q.ev = t + 1e-4; return true; };
 /** where they will be if they keep walking */
 const ahead = (o, k, s) => { s.set(o.p.x + o.T.v.x * k, 0, o.p.z + o.T.v.z * k); s.y = gnd(s.x, s.z); return s; };
+// ---- the wheel of the king: eight swords, each of them on the wheel or somewhere in the ring
+const take = (D, f, i) => { const s = D.spawn('kblade', f); s.slot = i; f.lay(f.out | 1 << i); const t = i * TAU / 8 + f.T.uEx.value.x; f.T.at('torso', a.set(Math.cos(t) * 44, 38 + Math.sin(t) * 44, -15), s.p); s.a.copy(s.p); s.v.set(0, -1, 0); spark(s.p, 5, 60, f.kit.glow); return s; };
+/** n of them off the wheel and at whoever stands there; near: just ahead of its own feet */
+const pull = (D, f, n, near) => { let k = 0; const o = f.o, sg = Math.sign(o.p.z - f.p.z) || 1; for (let i = 0; i < 8 && k < n; i++) { const j = [2, 1, 3, 0, 4, 7, 5, 6][i]; if (f.out >> j & 1) continue; const s = take(D, f, j), l = near ? 58 + k * 34 : Math.max(70, Math.abs(o.p.z - f.p.z)) + 42 + k * 30, z = clamp(f.p.z + sg * l, -IN + 10, IN - 10); s.b.set(f.p.x + [-15, 13, -4][k], 0, z); s.b.y = gnd(s.b.x, z); s.t = -k * .075; s.dmg = near ? .3 : .27; k++; } if (k) play('swing', f.p, 1.5, 1); return k; };
+/** every sword that stands in the floor is called back. The last one, if there are four or more, lifts whoever is in the way */
+const home = (D, f) => { let n = 0, L = null; for (const s of D.R) if (s.on && s.k === 'kblade' && s.f === f && s.n === 1) { s.n = 2; s.t = -.12 - n * .045; s.hit = 0; s.last = 0; n++; L = s; } for (const s of D.R) if (s.on && s.k === 'kblade' && s.f === f && s.n === 2 && !s.hit) s.dmg = .3 + .02 * n; if (n > 3) L.last = 1; return n; };
 export const ACT = {
   // -------- 燭陽
   sunQ(D, f, o, q) { if (at(q, .46)) { const s = D.spawn('disc', f); f.T.uHide.value.x = 0; f.T.at('handL', a.set(0, -8, 0), s.a); s.p.copy(s.a); const l = Math.min(230, Math.hypot(o.p.x - f.p.x, o.p.z - f.p.z) + 34); f.T.dir(b); s.b.copy(f.p).addScaledVector(b, l).setY(f.p.y + 72); s.v.set(b.z, 0, -b.x); s.r = q.emp ? 1.5 : 1.05; s.dmg = .82; play('swing', f.p, 1.2); play('art', f.p, 'sun'); } },
@@ -120,10 +144,12 @@ export const ACT = {
   dragonR(D, f, o, q) { if (at(q, .12)) { D.behind(f, o, q, .64, 60); play('art', f.p, 'dragon'); } if (q.t > .12 && q.t < .74) { f.T.dir(b); a.copy(f.p); a.y += .5; prop('sword', a, along(b, 0), 1.5); for (let i = 0; i < 2; i++) pf(a, c.copy(f.T.v).multiplyScalar(-.2), .4, 4, 1, HOT.jade, .6); f.inv = Math.max(f.inv, .05); } },
   dragonE(D, f, o, q) { if (at(q, .3)) { for (let i = 0; i < 4; i++) f.T.uHide.value.setComponent(i, 0); f.sw = 0; const s = D.spawn('great', f); s.p.copy(o.p); s.t = -1.18; s.dmg = 3.9; for (let i = 0; i < 4; i++) { const u = D.spawn('sword', f); u.slot = i; u.n = 2; u.t = -2.9; u.p.copy(f.p).setY(f.p.y + 400); u.v.set(0, 0, 0); } play('art', f.p, 'dragon'); } },
   // -------- 無相王
-  kingQ(D, f, o, q) { if (at(q, .54)) { const s = D.spawn('orb', f); f.T.at('handL', a.set(0, -12, 0), s.p); f.T.dir(s.v).multiplyScalar(60); s.r = 13; s.w = 44; s.T = 3; s.dmg = .17; play('art', s.p, 'king'); } },
-  kingF(D, f, o, q) { if (q.t < .3) D.gather(f, 40, HOT.dark); if (at(q, .42)) { const n = o.name; D.pop(f, `複製：${o.kit.q.n}`, '#ff7a6a'); ring(f.chest(a), 40, .3, o.kit.glow, 5); D.later(f, () => D.attack(f, n + 'Q', 1.08)); } },
-  kingR(D, f, o, q) { D.vanish(f, o, q, .24, .56, 50, Math.PI, HOT.dark); },
-  kingE(D, f, o, q) { if (at(q, .5)) { const s = D.spawn('bury', f); s.dmg = 4; play('art', f.p, 'king'); } },
+  /* three swords of those it beat, pulled from the wheel and thrown. They go through and stand in the floor behind; whoever guards keeps them in front */
+  kingQ(D, f, o, q) { if (at(q, .54)) { if (!pull(D, f, 3, 0)) home(D, f); play('art', f.p, 'king'); } },
+  /* and all of them come home at once, by the shortest way */
+  kingF(D, f, o, q) { if (at(q, .4)) { if (!home(D, f)) pull(D, f, 2, 1); ring(f.chest(a), 40, .3, f.kit.glow, 4); play('swing', f.p, .7, 1); } },
+  kingR(D, f, o, q) { if (!q.v1 && !q.to) { let d = 0; for (const s of D.R) if (s.on && s.k === 'kblade' && s.f === f && s.n === 1) { const l = Math.abs(s.b.z - f.p.z); if (l > d) { d = l; q.to = s; } } q.to ||= 1; } D.vanish(f, o, q, .24, .56, 50, Math.PI, HOT.dark, 0, q.to.on ? q.to.b : null); if (q.v1 && q.to.on) { q.to.n = 2; q.to.t = 0; q.to.hit = 1; q.to = 1; } },
+  kingE(D, f, o, q) { if (at(q, .5)) { for (const s of D.R) if (s.on && s.k === 'kblade' && s.f === f) s.on = false; f.lay(0); for (let i = 0; i < 8; i++) { const s = take(D, f, i); s.n = 4; s.T = 1.25 + i * .078; s.w = i / 8 * TAU; s.last = i === 7; s.dmg = i === 7 ? 1.9 : .3; } play('art', f.p, 'king'); } },
   // -------- 刑燼
   flameQ(D, f, o, q) { if (at(q, .48)) { const s = D.spawn('chain', f); f.T.at('handL', a.set(0, -4, 10), s.p); o.chest(TG); s.v.subVectors(TG, s.p).normalize().lerp(f.T.dir(b), .3).normalize().multiplyScalar(430); s.dmg = .55; f.T.b.handL.scale.setScalar(.01); play('swing', f.p, 1); play('clang', f.p, 1.3, .5, 'steel', 'steel'); } },
   flameF(D, f, o, q) { if (q.t < .5) D.gather(f, 44, HOT.fire); if (at(q, .54)) { f.hp = Math.max(1, f.hp - f.max * .06); f.burn = 8; const s = D.spawn('nova', f); s.p.copy(f.p); s.r = 98; s.T = .36; s.dmg = .85; s.n = 1; boom(f.chest(a), 30, f.kit.glow); play('boom', f.p, 1.5); play('art', f.p, 'flame'); shake(.8); } },
