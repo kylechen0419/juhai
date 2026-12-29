@@ -8,6 +8,7 @@ export class Rig {
   constructor(name, scale = 1) {
     const P = this.P = protos[name]; this.name = name; this.scale = scale; this.root = new THREE.Group(); this.root.scale.setScalar(scale); this.b = {}; const bones = [], inv = [];
     for (const n of P.order) { const p = P.parts[n], o = this.b[n] = new THREE.Bone(); o.name = n; const par = p.parent ? P.parts[p.parent] : null; o.position.copy(p.pivot); if (par) { o.position.sub(par.pivot); this.b[p.parent].add(o); } else this.root.add(o); o.rest = o.position.clone(); bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-p.pivot.x, -p.pivot.y, -p.pivot.z)); }
+    for (const k of P.skirt || []) { const o = this.b[k.n] = new THREE.Bone(); o.name = k.n; o.position.copy(k.pivot).sub(P.parts.pelvis.pivot); o.rest = o.position.clone(); this.b.pelvis.add(o); bones.push(o); inv.push(new THREE.Matrix4().makeTranslation(-k.pivot.x, -k.pivot.y, -k.pivot.z)); }
     this.uHurt = { value: 0 }; /* light along the outline: what a hand may touch, what is about to strike, what is ready */ this.uAura = { value: new THREE.Vector4(1, .8, .5, 0) }; this.uHit = { value: 0 }; this.uHitC = { value: new THREE.Vector3(1, .8, .5) }; this.mat = paint(); { const u = this.uPh = { value: new THREE.Vector2(Math.random() * 40, .8 + Math.random() * .4) }, ob = this.mat.onBeforeCompile; this.mat.onBeforeCompile = s => { ob(s); s.uniforms.uPh = u; s.uniforms.uHurt = this.uHurt; s.uniforms.uAura = this.uAura; s.uniforms.uHit = this.uHit; s.uniforms.uHitC = this.uHitC; s.uniforms.uT2 = U.uT; }; } this.mat.defines = { ...this.mat.defines, RIM: 1 }; this.mesh = new THREE.SkinnedMesh(P.geo, this.mat); this.mesh.frustumCulled = false; this.mesh.onBeforeShadow = () => this.light(); this.mesh.onAfterShadow = () => this.whole(); /* the lake's copy (layer 1 only) goes without the small ornament too */ this.mesh.onBeforeRender = (r, sc, cam) => { if (cam.layers.mask === 2) this.light(); }; this.mesh.onAfterRender = () => this.whole(); casts(this.mesh).receiveShadow = true; this.root.add(this.mesh); this.mesh.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4()); this.mesh.layers.enable(1); this.mesh.bindMode = 'detached'; this.mesh.bindMatrix.identity(); this.mesh.bindMatrixInverse.identity(); scene.add(this.root);
     // detached: bones already carry the world transform, so the mesh itself must not add another
     this.root.remove(this.mesh); scene.add(this.mesh);
@@ -144,7 +145,20 @@ export class Titan extends Rig {
     const L = n => P.parts[n].pivot; this.legs = ['L', 'R'].map((s, i) => { const h = L('thigh' + s), k = L('shin' + s), f = L('foot' + s), x = i ? -1 : 1; return { s, nt: 'thigh' + s, ns: 'shin' + s, nf: 'foot' + s, x, h: h.clone(), a: k.clone().sub(h), b: f.clone().sub(k), la: k.distanceTo(h), lb: f.distanceTo(k), ank: f.y, p: V(), k: V(), from: V(), to: V(), t: 1, T: 1, home: x * (Math.abs(h.x) + 3) * F.w, z: x * F.z, pitch: 0, sp: 0, yaw: 0, y0: 0, ph: new Dyn(2.4, .6, 0), ox: 0, oz: 0, up: null }; }); this.next = 0; this.legK = (this.legs[0].la + this.legs[0].lb) / 51; this.armK = L('uarmR').distanceTo(L('handR'));
     let tip = V(0, 0, 10); const A = P.geo.attributes.position.array, I = P.geo.index.array, hp = L('handR'); for (const [st, n] of P.ranges.handR) for (let i = st; i < st + n; i++) { const j = I[i] * 3; if (A[j + 2] - hp.z > tip.z) tip.set(A[j] - hp.x, A[j + 1] - hp.y, A[j + 2] - hp.z); } this.tip = tip; this.hilt = V(tip.x * .3 + .6, -5, tip.z * .3); this.reach = (this.armK + tip.z) * S;
     this.hipY = P.parts.pelvis.pivot.y; this.grip = GRIP[name] || 0; this.dual = name === 'flame' || name === 'lion'; this.edge = 'handR'; this.fresh = 0; this.hurt = 0; this.pts = {}; for (const q of P.data.pts) (this.pts[q.k] ||= []).push({ part: q.p, c: V(...q.c) }); this.bodies = P.order.map(n => { const bv = partBVH(P, n); const b = new Body(bv, { kind: 'titan', owner: this, part: n }); b.ghost = !solid; b.on = bv.n > 0; return b; });
+    this.skirt = P.skirt && P.skirt.filter(k => k.m).map(k => ({ n: k.n, x: k.x, f: k.f, L: k.pivot.y - k.low, o: this.b[k.n].rest, a: new Dyn(3.4, .5, 0), w: new Dyn(3, .55, 0) }));
     this.wa = V(); this.wb = V(); this.pa = V(); this.pb = V();
+  }
+  /** the skirt armour: heavy plates on hinges. The thigh pushes them up, the floor pushes the long ones out, and what lets go of them lets them fall back and knock */
+  plates(dt, air, off) {
+    const B = this.b, sp = air ? 0 : Math.hypot(this.v.x, this.v.z), fwd = air ? -clamp((this.vy || 0) / 90, -1, 1) * .5 : 0;
+    for (const k of this.skirt) {
+      const l = this.legs[k.x > 0 ? 0 : 1], q = B[l.nt].quaternion, d = v1.copy(l.a).normalize(), y0 = Math.asin(clamp(d.x * k.x, -1, 1)); d.applyQuaternion(q); let ph = Math.atan2(d.z, -d.y); if (ph < -2.4) ph += TAU; const out = Math.asin(clamp(d.x * k.x, -1, 1)) - y0;
+      /* how far the leg has it open, and never less than that */ let need = k.f ? clamp(ph * 1.02 - .05, 0, 2.3) : clamp(-ph * .95 - .04, 0, 1.5), wide = Math.max(0, out - .04);
+      if (!air) { const c = Math.max(8, B.pelvis.position.y + k.o.y - 3) / k.L; if (c < 1) { const t = Math.acos(c); need = Math.max(need, t * .9); wide = Math.max(wide, t * .4); } }
+      const flow = k.f ? fwd * .3 : clamp(sp / 90) * .34 + Math.max(0, fwd) * .6;
+      if (!dt) { k.a.set(need); k.w.set(wide); } else { k.a.to(need + flow, dt); k.w.to(wide + flow * .3, dt); if (k.a.x < need) { k.a.x = need; k.a.v = Math.max(0, k.a.v); } if (k.w.x < wide) { k.w.x = wide; k.w.v = Math.max(0, k.w.v); } }
+      B[k.n].quaternion.setFromEuler(eul.set(k.f ? -k.a.x : k.a.x, 0, k.x * k.w.x, 'ZXY'));
+    }
   }
   addBodies() { phys.bodies.push(...this.bodies); return this; }
   dropBodies() { phys.bodies = phys.bodies.filter(b => b.owner !== this); }
@@ -256,6 +270,7 @@ export class Titan extends Rig {
       const zf = v3.set(0, 0, 1); basis(kn, pole, M1); basis(l.a, zf, M2); const qw = Q1.setFromRotationMatrix(M1.multiply(M2.transpose())); bt.quaternion.copy(pq).invert().multiply(qw); basis(sh, pole, M1); basis(l.b, zf, M2); const qs = Q2.setFromRotationMatrix(M1.multiply(M2.transpose())); bs.quaternion.copy(qw).invert().multiply(qs);
       const qf = Q3.setFromEuler(eul.set(l.pitch + heel, angDiff(this.yaw, l.yaw) + l.x * this.F.toe, 0, 'YXZ')); bf.quaternion.copy(qs).invert().multiply(qf);
     }
+    if (this.skirt) this.plates(dt, air, off);
     this.root.updateMatrixWorld(true); if (!air) { this.keepUp('uarmR', B.handR, ZERO3, 7 * S, .8); this.keepUp('uarmL', B.handL, ZERO3, 7 * S, .8); this.keepUp('handR', B.handR, this.tip, .6 * S, 1.5); }
     if (this.reign) { const R = this.reign; R.w = dt ? clamp(R.w + (reign ? dt * 4 : -dt * 6)) : reign ? 1 : R.w; if (R.w > 0) this.arms(R.w * R.w * (3 - 2 * R.w)); else if (st !== 'lord') this.reign = null; }
     if (this.grip && C[28] > .02 && !dead(st) && !reign) this.hold2(C[28]);

@@ -243,6 +243,16 @@ const EXTRA = {
   lion: (p, m, x, y, z) => p === 'pelvis' && z < -11 && Math.abs(x) < 5 - (z + 12) * .5 ? 8000 + w255(-11, -46, z) : 0, abyss: (p, m, x, y, z) => p === 'torso' && z < -9 && y < 90 && (m === 'hose' || m === 'hosefit' || m === 'plasma') ? 9000 + w255(90, 14, y) : 0,
 };
 const bin = (s, T) => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new T(a.buffer); };
+/** the skirt armour hangs on hinges of its own: every plate of the pelvis that lies wholly to one side and below the belt is given to one of four bones, two in front of the hips, two beside and behind them */
+function hinges(P, pos, si, idx) {
+  const L = P.ranges.pelvis; if (!L || P.parts.pelvis.pivot.y < 30 || !P.parts.thighL) return; const h = P.parts.pelvis.pivot.y, up = new Map(), at = new Map(), root = i => { while (up.get(i) !== i) { up.set(i, up.get(up.get(i))); i = up.get(i); } return i; };
+  const add = i => { if (up.has(i)) return; up.set(i, i); const k = Math.round(pos[i * 3] * 24) * 73856093 ^ Math.round(pos[i * 3 + 1] * 24) * 19349663 ^ Math.round(pos[i * 3 + 2] * 24) * 83492791, j = at.get(k); if (j === undefined) at.set(k, i); else up.set(i, root(j)); };
+  for (const [a, n] of L) for (let i = a; i < a + n; i += 3) { const A = idx[i], B = idx[i + 1], C = idx[i + 2]; add(A); add(B); add(C); up.set(root(A), root(B)); up.set(root(B), root(C)); }
+  const box = new Map(); for (const i of up.keys()) { const g = root(i); let b = box.get(g); if (!b) box.set(g, b = { x0: 1e3, x1: -1e3, y0: 1e3, y1: -1e3, z: 0, n: 0 }); const x = pos[i * 3], y = pos[i * 3 + 1]; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.z += pos[i * 3 + 2]; b.n++; }
+  const K = P.skirt = ['LF', 'LB', 'RF', 'RB'].map((n, i) => ({ n: 'sk' + n, i: P.order.length + i, x: i < 2 ? 1 : -1, f: !(i & 1), low: h, z: 0, m: 0, pivot: V((i < 2 ? 1 : -1) * h * .14, h * 1.045, i & 1 ? 0 : h * .07) }));
+  for (const b of box.values()) { b.k = -1; const x = b.x0 > h * .012 ? 0 : b.x1 < -h * .012 ? 2 : -1; if (x < 0 || b.y1 > h * 1.13 || Math.abs(b.z / b.n) > h * .36 || (b.y0 + b.y1) / 2 > h * .985) continue; const k = b.k = x + (b.z / b.n > h * .055 ? 0 : 1); K[k].low = Math.min(K[k].low, b.y0); K[k].m += b.n; }
+  for (const i of up.keys()) { const b = box.get(root(i)); if (b.k >= 0) si[i * 4] = K[b.k].i; }
+}
 export async function loadModel(name, glow) {
   if (protos[name]) return protos[name];
   const r = await fetch(`assets/${LITE() ? 'm/' : ''}${name}.json`); if (!r.ok) throw new Error(`${name} ${r.status}`); const D = await r.json(), P = { name, parts: {}, order: [], data: { col: D.col, pts: D.pts }, ranges: {} };
@@ -257,7 +267,7 @@ export async function loadModel(name, glow) {
     for (let i = v; i < v + nv; i++) { col[i * 4] = t[0]; col[i * 4 + 1] = t[1]; col[i * 4 + 2] = t[2]; col[i * 4 + 3] = k.glow ? 1 : ao[i] / 255; pm[i * 4] = k.layer + (KIND[mat] || 0); pm[i * 4 + 1] = k.metal; pm[i * 4 + 2] = k.glow; pm[i * 4 + 3] = k.rough + (k.rough > 9 && wr ? Math.max(0, wr[i] - 1) / 254 : 0); si[i * 4] = b; sw[i * 4] = 1; if (EXTRA[name]) { const e = EXTRA[name](part, mat, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); si[i * 4 + 1] = e / 1000 | 0; si[i * 4 + 2] = e % 1000; } }
     for (let i = 0; i < ni; i++) idx[e + i] = ix[r + i] + v; (P.ranges[part] ||= []).push([e, ni, mat]); e += ni;
   }
-  P.full = ix.length; P.low = lx ? [ix.length, lx.length] : [0, P.cast]; const G = P.geo = new THREE.BufferGeometry(), f = (k, a, s) => G.setAttribute(k, new THREE.BufferAttribute(a, s));
+  hinges(P, pos, si, idx); P.full = ix.length; P.low = lx ? [ix.length, lx.length] : [0, P.cast]; const G = P.geo = new THREE.BufferGeometry(), f = (k, a, s) => G.setAttribute(k, new THREE.BufferAttribute(a, s));
   f('position', pos, 3); f('normal', nor, 3); f('color', col, 4); f('uv', uv, 2); f('pm', pm, 4); f('skinIndex', si, 4); f('skinWeight', sw, 4); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.setDrawRange(0, P.full); G.computeBoundingSphere(); P.disc = DISC[name] || 100;
   if (D.lod) { // the same skin with a third of the triangles, for the distance a fight is seen from
     const li = bin(D.lod, Uint16Array), at = []; let o = 0; for (const c of D.lodn) { at.push(o); o += c; } const J = new Uint32Array(li.length); let q = 0; P.castL = 0; const first = D.sets.map((_, i) => i).sort((a, b) => tiny(D.sets[a][1]) - tiny(D.sets[b][1])), vs = []; { let v = 0; for (const [, , nv] of D.sets) { vs.push(v); v += nv; } }
