@@ -1,6 +1,7 @@
 // The solid half of the effects: needles of white light, cones of driven air, a low wall of shock that runs along the floor, and the body of every great stroke.
 // All of it is real geometry standing in the ring, turned the way the blow went. Three draw calls for the blows; what moves is moved by the graphics chip from the moment of birth alone.
 import { THREE, V, U, scene, clamp, rand, TAU } from './core.js';
+import { LIV } from './livery.js';
 
 export const NOISE = `float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.55);}float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}`;
 /** 打擊特效: needle 光刺滿幀數 / 收束幀數, cone 氣浪幀數, reach 整體大小 */
@@ -65,16 +66,55 @@ const wave = new Pool(14, lip, new THREE.ShaderMaterial({ transparent: true, dep
   vertexShader: `${HEAD}varying vec2 vP;varying vec3 vN,vV;varying vec2 vK;void main(){float t=(uC-iP.w)/iC.w;if(t<0.||t>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}float g=1.-pow(1.-t,3.),a=position.x,h=position.y;vec3 o=vec3(cos(a),0.,sin(a));
    float hi=.2*sin(min(1.,t*4.)*1.5708)*(1.-t)*(.7+.6*fract(sin(floor(a*7.)*91.7+iX.y)*437.5)),r=g*(.93+.1*h*h);vec3 w=iP.xyz+(o*r+vec3(0.,h*hi,0.))*iD.w;vN=normalize(o*hi-vec3(0.,.2*h+.02,0.));vV=cameraPosition-w;vP=vec2(a,h);vK=vec2(t,iX.y);vC=iC.rgb;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
   fragmentShader: `varying vec2 vP,vK;varying vec3 vN,vV,vC;${NOISE}void main(){float t=vK.x,h=vP.y,n=ns(vec2(vP.x*9.,h*1.6-t*5.)+vK.y)*.65+ns(vec2(vP.x*27.,h*3.-t*8.))*.35,m=smoothstep(0.,.12,n-.18-h*.55-t*.45);float rim=1.-abs(dot(normalize(vN),normalize(vV)));gl_FragColor=vec4(mix(vC,vec3(max(vC.r,max(vC.g,vC.b))),.6*exp(-h*7.))*(m*(.35+1.1*rim*rim)+1.5*exp(-h*13.))*pow(1.-t,1.5),1.);}` }), 6);
+// ---------- 4. the seal: what is stamped on the air where a blow lands. Twelve shapes, one to a machine, each a flat piece of its paint with an ink edge. It does not fade: it opens, stands for an instant, and is eaten away
+const lin = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(3)},${c.g.toFixed(3)},${c.b.toFixed(3)})`; }, tab = k => `vec3[12](${Object.values(LIV).map(c => lin(c[k])).join(',')})`;
+const card = (() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; })();
+const seal = new Pool(8, card, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC },
+  // it faces the lens; its x is the way the blow went, as seen in the picture
+  vertexShader: `${HEAD}varying vec2 v;varying vec3 vK;void main(){float t=(uC-iP.w)/iC.w;if(t<0.||t>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}vec2 x=(viewMatrix*vec4(iD.xyz,0.)).xy;x=length(x)>.05?normalize(x):vec2(1.,0.);int S=int(iX.x+.5);if(S==1||S==3||S==7||S==11)x=vec2(1.,0.);if(S==7)x=vec2(.94,.34);
+   v=position.xy*1.12;vK=vec3(t,iX.x,iX.y);vC=iC.rgb;vec4 m=viewMatrix*vec4(iP.xyz,1.);m.xy+=(x*v.x+vec2(-x.y,x.x)*v.y)*iD.w;float l=length(m.xyz);m.xyz*=max(.3,1.-30./l);gl_Position=projectionMatrix*m;}`,
+  fragmentShader: `varying vec2 v;varying vec3 vK,vC;${NOISE}
+   const vec3 PA[12]=${tab('a')};const vec3 PB[12]=${tab('b')};const vec3 PD[12]=${tab('d')};const vec3 PL[12]=${tab('l')};
+   mat2 rt(float a){float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+   float lens(vec2 p,float L,float w){float x=p.x/L;return w*(1.-x*x)-abs(p.y);}
+   float cell(float a,float n){return abs(fract(a*n/6.28318)-.5)*2.;}
+   /* how far inside the shape: above nought is paint, a little below is ink. b: how much of the second colour */
+   float shp(int S,vec2 p,float t,float sd,out float b){float r=length(p),a=atan(p.y,p.x),m=-1.;b=0.;
+    if(S==0){float q=cell(a,16.),k=mod(floor(a*16./6.28318),2.);m=mix(.34,mix(.74,1.02,k),pow(q,2.2))-r;float g=.045-abs(r-.62);if(g>m){m=g;}b=smoothstep(.36,.3,r);}
+    else if(S==1){/* a chain wheel in the middle, long splinters of plate thrown out of it */float n=13.,z=a*n/6.28318+.5*n,i=floor(z),q=h1(vec2(i,sd)),f=(fract(z)-.5-.22*(q-.5))/n*6.28318,R=.5+.62*q,lo=.3+.3*t*q;m=min((.17+.12*q)*(1.-r/R)-abs(f)*r,r-lo);m=max(m,min(.27+.075*fract(-a*14./6.28318+t*2.)-r,r-.1));b=step(r,.3)*step(.06,m)+step(.3,r)*step(.7,q);}
+    else if(S==2){m=max(lens(rt(.42)*p,1.08,.085),lens(rt(-.5)*(p-vec2(.04,.02)),1.,.075));m=max(m,lens(rt(1.62)*p,.8,.055));vec2 g=abs(p);m=max(m,.2-g.x-g.y);b=step(g.x+g.y,.2);}
+    else if(S==3){float w=a+r*3.4-t*5.,q=cell(w,5.);m=max(.46-r,min(q-.62,1.-r)*.34);b=1.-step(.46,r);}
+    else if(S==4){vec2 q=p-vec2(.16*t,.24*t);float n=ns(p*3.2+vec2(-t*1.6,sd))*.62+ns(p*7.4+vec2(-t*3.,sd))*.38;m=.62-length(q)+(n-.5)*.95;b=smoothstep(.22,.5,m);}
+    else if(S==5){vec2 q=vec2(p.x,p.y+.26*p.x*p.x-.1);for(int i=0;i<4;i++){float k=float(i)-1.5;m=max(m,lens(q-vec2(.05*k*k,k*.29),1.02-.14*abs(k),.088));}float c=cell(a,6.);b=step(.86,c);m=max(m,min(.9-r,(c-.84)*.42*r+.012*step(.84,c)-.008));}
+    else if(S==6){float k=floor(t*7.),j=(ns(vec2(r*5.5,k+sd))-.5)*1.5+(ns(vec2(r*15.,k+sd))-.5)*.5,q=1.-cell(a+j*smoothstep(.05,.4,r),7.);m=max(.24-r,.13*(1.12-r)-q*r*.4);m=min(m,1.-r);b=step(r,.24);}
+    else if(S==7){float d=max(abs(p.x),abs(p.y)),q=mix(.42,.82,t);vec2 g=abs(p);m=max(.13-abs(d-q),.3-d);float gap=min(abs(g.x-g.y)*.7,min(g.x,g.y));m=min(m,abs(g.x-g.y)*.72-.035);m=max(m,.075-length(g-vec2(.98,.98)*(.5+.4*t)));b=step(d,.3);}
+    else if(S==8){float n=ns(vec2(cos(a),sin(a))*2.2+sd)*.5+pow(cell(a+sd,9.),3.)*.62*h1(vec2(floor(a*9./6.28318),sd));m=max(.36+n*.62-r,-1.);m=min(m,r-.16-.3*t);vec2 g=vec2(a*3.,r*4.-t*1.6),f=fract(g)-.5;float q=h1(floor(g)+sd);m=max(m,min(.2*q-length(f)*.42,.0+step(.8,q)*.2-.2));b=smoothstep(.06,.0,m);}
+    else if(S==9){m=lens(p,1.12,.04);float q=abs(cos(a*2.5+.4)),R=.2+.4*pow(q,.55)-.13*smoothstep(.94,1.,q);float fl=min(R-r,r-.09);m=max(m,min(fl,abs(p.y)-.045));vec2 g=p*rt(.5)*2.6+vec2(-t*.8,t*.5),f=fract(g)-.5;float h=h1(floor(g)+sd);m=max(m,step(.6,h)*(.11-length(f*vec2(1.,1.8)))*.6-step(h,.6)-.01);b=step(abs(p.y),.045);}
+    else if(S==10){float q=a*2.9,i=floor(q+.5),f=(q-i)/2.9;float R=1.06-.05*i*i;float w=.105*sin(clamp((r-.12)/(R-.12),0.,1.)*3.14);m=abs(i)<4.5?min(w-abs(f)*r,R-r):-1.;m=min(m,abs(f*r)-.008+step(.62*R,r));m=max(m,.17-r);b=smoothstep(.62,.86,r/R);}
+    else{float w=a+t*1.2,q=cell(w,8.),q2=cell(-w*1.+.2,16.);m=min(.62+.3*pow(q,.7)-r,r-.55);m=min(m,abs(q-.5)*.1+.05);m=max(m,min(.05-abs(r-.44),(q2-.25)*.12));m=max(m,.03-abs(r-.32));m=max(m,.2+.05*q-r);b=step(r,.5);}
+    return m;}
+   void main(){float t=vK.x;int S=int(vK.y+.5);float e=1.-pow(1.-t,4.),sc=mix(.62,1.,e);vec2 p=v/sc;float sd=floor(vK.z*8.+.5)/8.,b,m=shp(S,p,t,sd,b);/* one seed for the whole card: carried across it, it drifts by a hair and the dice fall differently in every dot */
+    float gone=smoothstep(.42,1.,t),n=ns(p*5.+sd*3.);m-=gone*(.08+.3*n)*(S==2||S==5||S==6||S==9||S==11?.42:1.);m=min(m,(1.1-max(abs(v.x),abs(v.y)))*.5);
+    float px=fwidth(m)*1.1+.002,in0=smoothstep(-px,px,m),out0=smoothstep(-.052-px,-.052+px,m);if(out0<.01)discard;
+    vec3 A=PA[S],B=PB[S],D=PD[S],L=PL[S];float up=smoothstep(-.7,.7,p.y),d=clamp(m*7.,0.,1.);
+    vec3 c=mix(mix(D,A,smoothstep(0.,.35,d)),mix(A,L,up)*1.5,smoothstep(.3,.75,d));c=mix(c,B*1.9,b);float hot=exp(-dot(p,p)*(7.+20.*t))*(1.-t);c+=vec3(3.4,3.2,2.9)*hot;
+    if(S==3){float r=length(p);c=mix(c,vec3(.004),smoothstep(.43,.4,r));c+=A*3.*exp(-abs(r-.43)*26.);}
+    /* the first two frames are bare light: the eye takes the shape before it takes the colour */
+    c=mix(c,vec3(3.2,3.1,2.9),(1.-smoothstep(.0,.16,t))*(S==3?.35:.85));
+    gl_FragColor=vec4(mix(vec3(.006,.005,.008),c,in0),1.)*out0;}` }), 10);
+/** 命中印: a radius of k times the size of the blow */
+export const SEAL = { k: .95, T: .3 };
 const FLATD = V(0, 1, 0);
 export const ring = (p, r, T = .7, c = [1, .6, .3], k = 2) => wave.put(p, FLATD, r, c[0] * k * .8, c[1] * k * .8, c[2] * k * .8, T, 0, 1);
 
 const norm = [0, 0, 0], full = c => { const q = 1 / Math.max(c[0], c[1], c[2], .01); norm[0] = .05 + c[0] * q; norm[1] = .05 + c[1] * q; norm[2] = .05 + c[2] * q; return norm; };
 /** the mark of a blow. s: how big in metres, d: which way it went, st: whose stuff it is made of, air: how much of a horn it drives ahead (0 none) */
-export const star = (p, s, col, d, T = .2, st = 0, air = clamp((s - 11) / 22)) => {
+export const star = (p, s, col, d, T = .2, st = 0, air = clamp((s - 11) / 22), mark = 1) => {
   const c = full(col), n = HITFX.needle * (s > 30 ? 1.35 : 1), L = clamp((n + HITFX.fade) * FR * Math.min(1.15, T / .2), .1, .14), z = s * HITFX.reach; needle.put(p, d, z * 1.18, c[0], c[1], c[2], L, st, n * FR / L); if (air > 0) cone.put(p, d, z * (1.15 + .35 * air), c[0], c[1], c[2], HITFX.cone * FR * (.8 + .7 * air) * Math.min(1, T / .16), st, .55 + .75 * air);
+  if (mark && s >= 13) seal.put(p, d, 5 + s * SEAL.k, c[0], c[1], c[2], SEAL.T * (.72 + .5 * clamp((s - 13) / 30)), st, 1);
 };
-export const solidStep = dt => { uC.value += dt; needle.tick(); cone.tick(); wave.tick(); };
-export const solidClear = () => { needle.clear(); cone.clear(); wave.clear(); };
+export const solidStep = dt => { uC.value += dt; needle.tick(); cone.tick(); wave.tick(); seal.tick(); };
+export const solidClear = () => { needle.clear(); cone.clear(); wave.clear(); seal.clear(); };
 
 // ================================================================== the bodies of the great strokes
 export const ARC = 0, FLOOR = 1, PILLAR = 2, DASH = 3, BURST = 4;
@@ -82,7 +122,7 @@ export const ARC = 0, FLOOR = 1, PILLAR = 2, DASH = 3, BURST = 4;
 const grid = (U0, V0, sides) => { const p = [], ix = []; for (let s = 0; s < sides; s++) { const b = p.length / 3; for (let j = 0; j <= V0; j++) for (let i = 0; i <= U0; i++) p.push(i / U0, j / V0, s ? -1 : 1); for (let j = 0; j < V0; j++) for (let i = 0; i < U0; i++) { const o = b + j * (U0 + 1) + i; ix.push(o, o + 1, o + U0 + 1, o + 1, o + U0 + 2, o + U0 + 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); return g; };
 const GEO = [grid(44, 4, 2), grid(72, 5, 1), grid(40, 14, 1), grid(36, 14, 1), grid(40, 18, 1)];
 const VS = `uniform float k,sh,sd;varying vec3 v,vN,vV;varying float vR;void main(){float g=1.-pow(1.-min(k*3.2,1.),3.),u=position.x,y=position.y,s=position.z,a;vec3 p,n;vR=0.;
- if(sh<.5){float hd=mix(2.5,-1.45,g);a=min(hd+u*3.1,2.62);float in0=.5+.46*u*u,r=mix(in0,1.,y),b=sin(y*3.14159);/* thick along its spine, drawn out to nothing at the tail, dished like a blade of a turbine */p=vec3(cos(a)*r,sin(a)*r,s*b*.085*(1.-u)*(1.-u*.4)+.34*(1.-r*r));n=normalize(vec3(cos(a)*(.5+(y-.5)*1.6),sin(a)*(.5+(y-.5)*1.6),s*.9));vR=step(2.6,a);}
+ if(sh<.5){float hd=mix(2.5,-1.45,g);a=min(hd+u*3.1,2.62);float in0=mix(.985,.5+.46*u*u,smoothstep(-.02,.16,u)),/* a point at the front too */r=mix(in0,1.,y),b=sin(y*3.14159);/* thick along its spine, drawn out to nothing at the tail, dished like a blade of a turbine */p=vec3(cos(a)*r,sin(a)*r,s*b*.085*(1.-u)*(1.-u*.4)+.34*(1.-r*r));n=normalize(vec3(cos(a)*(.5+(y-.5)*1.6),sin(a)*(.5+(y-.5)*1.6),s*.9));vR=smoothstep(1.7,2.58,a);}
  else if(sh<1.5){a=u*6.28318;float q=fract(u*26.),i=floor(u*26.),j=fract(sin(i*91.7+sd)*437.5),tooth=(1.-abs(q-.5)*1.7)*(.35+.65*j),up=min(1.,k*7.)*pow(1.-k,1.4),r=g*(.86+.2*y);p=vec3(cos(a)*r,y*tooth*up*.62,sin(a)*r);n=normalize(vec3(cos(a),-.35,sin(a)));}
  else if(sh<2.5){a=u*6.28318+y*1.5+k*2.2;float r=(.4+.5*pow(1.-y,3.))*(1.+.12*sin(y*9.-k*14.));p=vec3(cos(a)*r,y*2.*g-1.,sin(a)*r);n=vec3(cos(a),.12,sin(a));}
  else if(sh<3.5){a=u*6.28318;float r=(.1+.76*y*(1.-smoothstep(.8,1.,y)))*(.8+.2*g);p=vec3(y*2.-1.,cos(a)*r,sin(a)*r);n=normalize(vec3(.45,cos(a),sin(a)));}
@@ -92,15 +132,21 @@ const FS = stuff => `#define SHP sh
 varying vec3 v,vN,vV;varying float vR;uniform float k,sh,t,sd,gain;uniform vec3 c;${NOISE}
 float ln(float x,float at,float w){float d=(x-at)/w;return exp(-d*d);}
 void main(){float g=1.-pow(1.-min(k*3.2,1.),3.),u=v.x,y=v.y,A=1.,L=0.,tip=1.,late=max(0.,k-.3)*1.55,rim=pow(1.-abs(dot(normalize(vN),normalize(vV))),1.5),lit=.5+1.1*rim;
- if(sh<.5){if(vR>.02)discard;A=1.-u-late;L=u*9.;tip=smoothstep(1.,.97,y);}
+ if(sh<.5){if(vR>.99)discard;A=1.-u-late-vR;L=u*9.;tip=smoothstep(1.,.97,y)*smoothstep(0.,.09,ns(vec2(y*17.,u*6.)+sd)+.2-vR*1.25);}
  else if(sh<1.5){float h=y;A=1.-k*1.15-h*.35;L=u*19.+sd;y=.96-h*.8;tip=smoothstep(1.,.8,h);}
- else if(sh<2.5){float h=y;y=1.-abs(fract(u*3.)-.5)*2.1;if(y<0.||h>g)discard;A=(1.-h*.45)-late;L=h*5.+sd;tip=smoothstep(0.,.06,g-h+.02)*smoothstep(0.,.25,y)*smoothstep(1.,.7,h);u=h;}
- else if(sh<3.5){float h=y;y=1.-abs(fract(u*5.+h*.35)-.5)*2.1;if(y<0.||1.-h>g)discard;u=1.-h;A=1.-u*.7-late;L=u*7.+sd+floor(v.x*5.+h*.35)*3.1;tip=smoothstep(0.,.2,y)*smoothstep(0.,.12,h);}
+ else if(sh<2.5){float h=y;y=1.-abs(fract(u*3.)-.5)*2.1;if(y<0.||h>g)discard;A=(1.-h*.45)-late;L=h*5.+sd;float z=ns(vec2(v.x*19.+sd,h*3.2-k*7.))*.7+ns(vec2(v.x*47.,h*7.-k*12.)+sd)*.3;tip=smoothstep(0.,.05,g*1.02-h-z*.42*h)*smoothstep(0.,.07,y*1.25-(z-.18)*(.35+1.1*h));/* licked to rags at the top and down its flanks, never sawn off */u=h;}
+ else if(sh<3.5){float h=y;y=1.-abs(fract(u*5.+h*.35)-.5)*2.1;if(y<0.||1.-h>g)discard;u=1.-h;A=1.-u*.7-late;L=u*7.+sd+floor(v.x*5.+h*.35)*3.1;float z=ns(vec2(v.x*24.+sd,h*5.+k*8.));tip=smoothstep(0.,.08,y*1.2-(z-.2)*(1.15-h))*smoothstep(0.,.07,h-z*.34);}
  else{y=clamp(.38+rim*.75,0.,1.);A=1.-k*1.12;L=u*18.8+sd;tip=smoothstep(.5,.86,y)*smoothstep(0.,.07,ns(vec2(u*30.,v.y*3.5-k*1.4)+sd)*.7+ns(vec2(u*74.,v.y*8.)+sd)*.3-.3-k*.55);/* a shell that is torn to splinters as it opens, never a bubble */lit=1.;}
  float a=0.;vec3 o=vec3(0.),W=vec3(3.2,3.,2.7),K=c*2.6;
+#if ST==4
+ A-=sh>1.5?.42+.2*v.y:.3*(1.-v.y)+.12;
+#endif
 {
 ${stuff}
 }
+#if ST==7
+ if(sh>1.5){float z=ns(vec2(v.x*30.+sd,v.y*2.6-k*5.))*.6+ns(vec2(v.x*71.,v.y*8.-k*9.)+sd)*.4,q=smoothstep(.42,.56,z);o=o*(.12+1.6*q)+vec3(1.6,1.2,.5)*step(.93,h1(floor(vec2(v.x*90.,v.y*26.-k*14.))))*(1.-k);a*=q;}/* thrown grit, not a curtain */
+#endif
  float end=1.-smoothstep(.85,1.,k),e=tip*gain*lit*end;/* its far side and its flanks are darker than its edge: that is what makes it a body */gl_FragColor=vec4(o*e,min(1.,a*tip*end+.3*tip*end*clamp(max(o.r,max(o.g,o.b)),0.,1.)*(1.-rim)));}`;
 const RX = V(), UP1 = V(0, 1, 0), BX = V(), M = new THREE.Matrix4(), RQ = new THREE.Quaternion(), ZA = V(0, 0, 1), XA = V(1, 0, 0), dd = V();
 const col = k => { const m = Math.max(k[0], k[1], k[2], .01); return V(k[0] / m, k[1] / m, k[2] / m); };
@@ -114,7 +160,7 @@ export class Body {
   fire(sh, p, w, h, T, way = 1, roll = 0, gain = 1) {
     const o = this.L[this.n = (this.n + 1) % this.L.length], m = o.m, u = m.material.uniforms, D = (w + h) * .5; o.t = 0; o.T = T; u.k.value = 0; u.sh.value = sh; u.sd.value = Math.random() * 20; u.gain.value = gain * this.g * (w > 100 ? .8 : 1); m.geometry = GEO[sh]; m.position.copy(p); m.visible = true;
     if (sh === FLOOR) { m.quaternion.identity(); m.scale.set(h, D * .62, w); ring(p, D * 1.05, T * .8, this.c, 2.2); }
-    else { RX.set(0, 0, way); BX.crossVectors(RX, UP1); M.makeBasis(RX, UP1, BX); m.quaternion.setFromRotationMatrix(M); if (roll) m.quaternion.multiply(RQ.setFromAxisAngle(ZA, roll)); /* a swing goes round the body, not across a pane of glass: the near side comes out at the lens */ if (sh === ARC) m.quaternion.multiply(RQ.setFromAxisAngle(XA, BX.x > 0 ? -.52 : .52)); m.scale.set(w, h, sh === PILLAR ? w : sh === DASH ? h : D * .8); if (sh === PILLAR) m.position.y += h; if (sh === BURST) { m.scale.setScalar(D * .7); star(p, D * .42, this.c, dd.set(rand(-.2, .2), rand(.2, .7), way), .2, this.st, 0); } }
+    else { RX.set(0, 0, way); BX.crossVectors(RX, UP1); M.makeBasis(RX, UP1, BX); m.quaternion.setFromRotationMatrix(M); if (roll) m.quaternion.multiply(RQ.setFromAxisAngle(ZA, roll)); /* a swing goes round the body, not across a pane of glass: the near side comes out at the lens */ if (sh === ARC) m.quaternion.multiply(RQ.setFromAxisAngle(XA, BX.x > 0 ? -.52 : .52)); m.scale.set(w, h, sh === PILLAR ? w : sh === DASH ? h : D * .8); if (sh === PILLAR) m.position.y += h; if (sh === BURST) { m.scale.setScalar(D * .7); star(p, D * .42, this.c, dd.set(rand(-.2, .2), rand(.2, .7), way), .2, this.st, 0, 0); } }
     return o;
   }
   update(dt) { for (const o of this.L) if (o.m.visible) { o.t += dt; if (o.t >= o.T) o.m.visible = false; else o.m.material.uniforms.k.value = o.t / o.T; } }

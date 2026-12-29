@@ -64,9 +64,22 @@ export function inkSplash(p, dir, theme, k = 1) {
 }
 const dr0 = V(), dr1 = V();
 /** a welder's rain and the arc that made it: long hot wires of orange metal, and for a twentieth of a second a hard white ring */
-export function weld(p, n, k = 1) {
-  const l = 1 / Math.max(.001, n.length()), N0 = Math.min(cnt(34 * k + 8), 78); for (let i = 0; i < N0; i++) { r3(150 + 60 * k, tv).addScaledVector(n, l * rand(40, 170) * (.7 + .3 * k)); tv.y += rand(0, 60); const h = Math.random(); SL[0] = 1.5; SL[1] = .42 + .62 * h * h; SL[2] = .05 + .5 * h ** 4; streak(tp.copy(p).add(r3(4, dr0)), tv, null, rand(.35, 1.05), SL, rand(.16, .42)); }
+export function weld(p, n, k = 1, col) {
+  const l = 1 / Math.max(.001, n.length()), N0 = Math.min(cnt(34 * k + 8), 78); for (let i = 0; i < N0; i++) { r3(150 + 60 * k, tv).addScaledVector(n, l * rand(40, 170) * (.7 + .3 * k)); tv.y += rand(0, 60); const h = Math.random(); if (col) { const w = h ** 3; SL[0] = 1.5 * (col[0] + (1 - col[0]) * w); SL[1] = 1.5 * (col[1] + (1 - col[1]) * w); SL[2] = 1.5 * (col[2] + (1 - col[2]) * w); } else { SL[0] = 1.5; SL[1] = .42 + .62 * h * h; SL[2] = .05 + .5 * h ** 4; } streak(tp.copy(p).add(r3(4, dr0)), tv, null, rand(.35, 1.05), SL, rand(.16, .42)); }
   puff(p, ZERO, set(.05, 3 * k + 2, 6 * k + 3, INK.gold, .3, 1, 1, 1, 0)); for (let i = 0; i < 2; i++) { r3(1, tv).normalize(); arc(p, tp.copy(p).addScaledVector(tv, rand(16, 34) * k), 1); }
+}
+/** what flies out of the one that was hit is what the one who hit is made of. l wires, s soft lumps, f leaves, b current, r rubble: [how many, colour, speed, size, how it falls] */
+const SPILL = [
+  [['l', 12, [1.6, .7, .15], 150, .4], ['s', 4, [1.4, .5, .08], 40, 9, 0, 1]], [['l', 14, [.75, .78, .85], 170, .7], ['r', 4, .9, 60, 14]], [['l', 16, [.25, 1.5, .8], 230, .3], ['l', 5, [1.4, 1.2, .4], 150, .4]],
+  [['s', 9, [.012, .004, .012], 60, 15, 0, 0], ['l', 10, [1.6, .08, .08], 130, .4]], [['s', 9, [1.7, .42, .04], 70, 13, 40, 1], ['s', 4, [.05, .03, .025], 34, 18, 26, 0]], [['l', 12, [1, 1.45, 1.9], 190, .5], ['s', 6, [.75, .9, 1], 46, 13, -8, 0]],
+  [['b', 4, 0, 0, 34], ['l', 8, [.7, .95, 1.9], 200, .25]], [['r', 9, 0, 62, 20], ['s', 6, [.42, .34, .22], 46, 17, -10, 0]], [['s', 12, [.35, .95, 1], 95, 5, -120, 0], ['s', 4, [.2, .55, .6], 36, 15, -30, 0]],
+  [['f', 16, [1.25, .42, .62], 95, 2.6, -16], ['l', 5, [1.8, .3, .5], 210, .3]], [['f', 13, [1.7, .42, .07], 110, 3.6, -10], ['s', 4, [1.6, .5, .06], 46, 9, 30, 1]], [['l', 12, [1, .4, 1.9], 140, .4], ['f', 8, [1.5, 1, .3], 80, 2, -20]],
+];
+export function spill(p, n, st, k = 1) {
+  const l = 1 / Math.max(.001, n.length()); for (const [t, c, col, sp, z, g = 0, add = 0] of SPILL[st] || SPILL[0]) {
+    if (t === 'r') { debris(p, c * k, sp, z, col); continue; } if (t === 'b') { for (let i = 0; i < c; i++) { r3(1, tv).normalize(); arc(p, tp.copy(p).addScaledVector(tv, z * rand(.6, 1.2) * (.6 + .5 * k)), 1.2); } continue; }
+    for (let i = 0; i < cnt(c * (.4 + .7 * k)); i++) { r3(sp, tv).addScaledVector(n, l * sp * rand(.2, .95)); if (t === 'l') streak(p, tv, null, rand(.18, .46), col, z * rand(.6, 1.2)); else { tp.copy(p).addScaledVector(tv, .03); const o = set(t === 'f' ? rand(.7, 1.5) : rand(.3, .62), z * .45, z * rand(.7, 1.3), col, add ? .55 : t === 'f' ? 1 : .8, add, add, t === 'f' ? 2.6 : 3.2, g); if (t === 'f') { o.leaf = 1; o.s0 = z; o.s1 = z * .8; } puff(tp, tv, o); o.leaf = 0; } }
+  }
 }
 /** current that has lost its wire: four bent lengths, gone in three frames */
 export function arc(p, q, k = 1) { const L = p.distanceTo(q), n = 4; dr0.copy(p); for (let i = 1; i <= n; i++) { dr1.lerpVectors(p, q, i / n); if (i < n) { dr1.x += rand(-.22, .22) * L; dr1.y += rand(-.22, .22) * L; dr1.z += rand(-.22, .22) * L; } trace(dr0, dr1, .55 * k, ARC, rand(.05, .11)); dr0.copy(dr1); } } const ARC = [.62, .85, 1.25];

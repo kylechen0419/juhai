@@ -6,7 +6,9 @@ from kit2 import *
 from shape import snapshot, reshape
 X, Y, Z = V3((1, 0, 0)), V3((0, 1, 0)), V3((0, 0, 1))
 # preview colour, metal, rough, light | what the game paints it with: texture layer, tint, metal factor
-LIV = {   # race paint and bare metals. keep in step with PAINT in js/core.js
+LIV = {
+    'paintI': ('bone', (0.66, 0.61, 0.52), 0), 'paintE': ('bone', (0.06, 0.31, 0.21), 0), 'paintJ': ('bone', (0.07, 0.26, 0.29), 0), 'paintU': ('bone', (0.35, 0.1, 0.06), 0), 'paintV': ('bone', (0.21, 0.1, 0.37), 0), 'paintM': ('bone', (0.1, 0.11, 0.24), 0), 'paintC': ('bone', (0.52, 0.63, 0.71), 0), 'paintF': ('bone', (0.61, 0.11, 0.06), 0), 'paintP': ('bone', (0.68, 0.31, 0.37), 0), 'paintH': ('bone', (0.75, 0.5, 0.07), 0), 'paintZ': ('bone', (0.59, 0.61, 0.64), 1), 'paintD': ('bone', (0.52, 0.36, 0.18), 1), 'paintL': ('bone', (0.16, 0.17, 0.19), 0), 'paintQ': ('bone', (0.07, 0.17, 0.35), 0),
+    'paintS': ('metal', (.5, .53, .58), 1), 'paintW': ('bone', (.75, .76, .78), 0), 'paintN': ('patina', (.03, .05, .12), 0), 'paintY': ('bone', (.8, .5, .1), .5), 'paintR': ('bone', (.6, .05, .02), 0), 'blade': ('metal', (.62, .64, .66), 1), 'paintG': ('patina', (.05, .055, .065), 0), 'paintA': ('bone', (.8, .16, .02), 0), 'paintB': ('bone', (.62, .59, .53), 0), 'paintK': ('bone', (.03, .03, .03), 0), 'cast': ('metal', (.52, .53, .55), 1), 'hosered': ('sand', (.3, .02, .015), 0),   # race paint and bare metals. keep in step with PAINT in js/core.js
     'steel': ('metal', (.86, .88, .92), 1), 'gunm': ('metal', (.30, .32, .36), 1), 'chrome': ('metal', (1.25, 1.27, 1.32), 1.1), 'frame': ('metal', (.15, .155, .17), 1), 'mirror': ('metal', (.05, .05, .06), 1.1), 'gold': ('metal', (1.25, .78, .3), 1.2), 'dgold': ('metal', (.80, .50, .19), 1.1),
     'tread': ('bronze', (.9, .92, .98), 1), 'bronze': ('bronze', (1.15, 1.15, 1.15), 1), 'brass': ('metal', (.86, .52, .24), 1),
     'cwhite': ('bone', (1.0, 1.0, 1.02), 0), 'pearl': ('bone', (.98, .94, .95), 0), 'bwhite': ('bone', (.80, .78, .74), 0), 'ice': ('bone', (.86, .97, 1.08), 0),
@@ -55,12 +57,18 @@ def build(name):
     for s, x in (('L', 1), ('R', -1)):
         mk('thigh' + s, (x * 6.5, 0, 58), 'pelvis'); mk('shin' + s, (x * 7.7, -.2, 36), 'thigh' + s); mk('foot' + s, (x * 7.8, 1.2, 8), 'shin' + s)
         mk('uarm' + s, (x * 17, .4, 91), 'torso'); mk('farm' + s, (x * 19.6, .8, 70), 'uarm' + s); mk('hand' + s, (x * 20, 0, 49), 'farm' + s)
-    pair(m, lambda: (boot(m, q), shank(m, q), thigh(m, q), arm(m, q), pad(m, q))); hips(m, q); waist(m, q); chest(m, q); q['head'](m, q); m.rescale('head', q.get('face', 1.14))
+    suit(m, q)
+    m.rescale('head', q.get('face', 1.14))
     for s, x in (('L', 1), ('R', -1)): m.mark('fist' + s, 'hand' + s, (19.1 * x, -.9, 43.4))
-    m.W = lambda *p: V3(p); own = snapshot(m); globals()['x_' + name](m, A, B, T); marks(m); reshape(m, name, own); return m
+    m.W = lambda *p: V3(p); own = snapshot(m); m.alias = {'steel': 'paintS', 'gold': 'paintY', 'dgold': 'paintY', 'crim': 'paintR', 'dred': 'paintR', 'violet': 'paintV', 'orange': 'paintA', 'olive': 'paintL'}; globals()['x_' + name](m, A, B, T); m.alias = {}; marks(m); reshape(m, name, own); return m
 
 from hero2 import setup; setup(globals())
-import gear, suits; gear.setup(globals()); suits.setup(globals())
+import iron, forge, gala, clan; STY = {}
+def pair(m, fn):
+    for x in (1, -1):
+        with m.side(x): fn()
+for q in (iron, forge, gala, clan): q.setup(globals())
+WEAR = .26
 
 if __name__ == '__main__':
     n = sys.argv[2]; m = build(n); ao = '--ao' in sys.argv

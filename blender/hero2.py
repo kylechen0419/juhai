@@ -14,15 +14,7 @@ def setup(G):
 
     # ---------- 1 sun: the champion. white, blazing orange, carbon frame
     def x_sun(m, A, B, T):
-        C = 'torso'; c = V3((0, 11.6, 96)); m.cyl(C, 'gunm', c - Y * 3.4, c + Y * 1.2, 4, 3.4, 24, bv=.25); m.cyl(C, 'glow', c + Y * 1, c + Y * 1.5, 2.2, 1.8, 20, bv=0)
-        for i in range(3): a = rad(90 + i * 120); d = V3((cos(a), 0, sin(a))); m.sweep(C, 'steel', [c + d * 3, c + d * 19.6], Y, [2.2, 1.1], 1.2); m.ram(C, c + d * 5 + Y * 1.2, c + d * 18 + Y * 1.2, .55)
-        ringseg(m, C, c, 26.4, 8, 7, 3.2, 2.4, A, k=7); ringseg(m, C, c, 28.3, 8, 16, .9, 2.9, B, k=6); m.arc(C, 'glow', c, 26.4, 0, 360, 1, 2.75, X, Z, 64); m.arc(C, 'carbon', c, 23.1, 0, 360, 1.3, 1.6, X, Z, 48); m.arc(C, 'glow', c, 24.35, 0, 360, .35, 1.2, X, Z, 48)       # two layers of plasma ring
-        for i in range(8):
-            a = rad(i * 45); d = V3((cos(a), 0, sin(a))); t = V3((-d.z, 0, d.x)); m.plate(C, 'gunm', c + d * 24.6 + Y * .1, t, d, [(-1.9, -2), (1.9, -2), (1.6, 5), (.8, 6.6), (-.8, 6.6), (-1.6, 5)], 1.6, .3, 1.7, under=None); m.plate(C, B if i % 2 else 'steel', c + d * 30 + Y * .1, t, d, [(-1, 0), (1, 0), (.7, 5.4 + i % 2 * 3), (-.4, 7 + i % 2 * 3.4)], .7, .25, .7, under=None)
-        D, g = wpn(m); shaft(m, D, g, 36, 34, .82, 'carbon', B); m.nozzle(D, g + Y * 36.6, Y, 1.5, 3)
-        m.drum(D, g - Y * 33.6, X, 3.4, 4.6, 'gunm', B); m.cyl(D, 'glow', g - Y * 33.6 - X * 2.9, g - Y * 33.6 + X * 2.9, 1.5, seg=16, bv=0); m.nozzle(D, g + V3((0, -34.4, 4.6)), (0, .35, 1), 1.7, 3.6)
-        m.cut(D, 'steel', off(g, [(33, -2.6), (38, -5.4), (48, -5.4), (56, -1), (61, 9.5), (54, 7), (47, 3.4), (33, 2.4)]), g.x, 1.3, edge='glow', k=.9); m.cut(D, A, off(g, [(32, -2.2), (39, -3.2), (47, -2.6), (51, .4), (45, 1.6), (32, 1.8)]), g.x, 2.2, k=.6)
-        m.cut(D, 'steel', off(g, [(30, -3), (35, -3), (37, -8), (44, -12.5), (33, -10.6)]), g.x, 1.1, edge='glow', k=.6); m._obb(D, g - Y * 47, (.6, 13, 5), Matrix.Identity(3))
+        G['glaive'](m, 'paintW', 'paintN', 'paintY', 'paintR', wpn, off)
 
     # ---------- 2 bone: the wrestler. battered white steel in a dark red roll cage
     def x_bone(m, A, B, T):
@@ -75,9 +67,6 @@ def setup(G):
     # ---------- 6 lion: polar assault beast. white steel, coolant pipes, a mane of cooling fins, claw gauntlets
     def x_lion(m, A, B, T):
         H, P = 'head', 'pelvis'
-        for R, n, L, w, y, mt in ((4.8, 9, 9, 3.4, 2.6, B), (5.6, 11, 14, 4, 5, A), (5.8, 11, 18, 4.4, 7.4, B)):       # mane: three fans of cooling fins
-            for i in range(n): a = rad(-54 + 288 * i / (n - 1)); d = V3((cos(a), 0, sin(a))); k = L * (1 - .2 * abs(sin(a * 1.5))) * (1 if i % 2 else .8); t = V3((-d.z, 0, d.x)); vane(m, H, V3((0, y, 105.4)) + d * R, d + Y * (.16 + y * .05), -Y + d * .3, k, w, mt, 'plasma' if mt == 'steel' and i % 2 == 0 else None, .28, trim='gunm')
-        m.cyl(H, 'gunm', (0, 3, 105.4), (0, 9, 105.4), 6, 5, 12, bv=.4); m.cyl(H, 'plasma', (0, 8.8, 105.4), (0, 9.3, 105.4), 2, seg=12, bv=0)
         for x in (1, -1):
             D, g = wpn(m, x)
             m.shell(D, B, [(-3.4, 0, -1.6, 5.8, 3.6, 1.4), (-1.6, 0, -1.6, 6.8, 4.2, 1.7), (3, 0, -1, 6.4, 3.8, 1.6), (4.6, 0, -.6, 5, 2.8, 1.2)], o=g + V3((0, 0, 2.4)), col=True); m.shell(D, 'steel', [(-1.2, 0, -3.8, 7, 2.2, .7), (1.4, 0, -3.8, 7, 2.2, .7)], o=g + V3((0, 0, 2.2)))
@@ -148,7 +137,7 @@ def setup(G):
                 m.drum(C, (6.4, 13, 92), (.3, 1, 0), 2.6, 4, 'gunm', 'gold')
                 for i, (dx, dz, L, w, mt) in enumerate(((.62, .9, 25, 9.6, B), (1, .16, 29, 10.4, A), (.62, -1, 31, 9.4, B))):
                     d = V3((dx, .2, dz)).normalized(); n = V3((.24, -1, .1 * dz)); o = V3((8, 13.6 + i * .9, 92.4)) + d * 2; u = d.cross(n).normalized()
-                    m.plate(C, mt, o, u, d, [(-w * .16, -1), (w * .16, -1), (w * .46, L * .34), (w * .5, L * .66), (w * .24, L * .94), (0, L * .84), (-w * .24, L * .94), (-w * .5, L * .66), (-w * .46, L * .34)], .7, .3, .5, under=T, groove=1.3); k = u.cross(d); [m.sweep(C, 'glow', [o + d * L * .1 + k * h, o + d * L * .72 + k * h], k * (1 if h > 0 else -1), [.8, .2], .35) for h in (.8, -1.1)]
+                    m.plate(C, mt, o, u, d, [(-w * .16, -1), (w * .16, -1), (w * .46, L * .34), (w * .5, L * .66), (w * .24, L * .94), (0, L * .84), (-w * .24, L * .94), (-w * .5, L * .66), (-w * .46, L * .34)], .7, .3, .5, under='paintP', groove=1.3); k = u.cross(d); [m.sweep(C, 'glow', [o + d * L * .1 + k * h, o + d * L * .72 + k * h], k * (1 if h > 0 else -1), [.8, .2], .35) for h in (.8, -1.1)]
         D, g = wpn(m); m.cyl(D, 'rubber', g + Y * 13, g - Y * 6, .85, seg=12, bv=0, col=True); [m.cyl(D, T, g + Y * (11 - i * 3.6), g + Y * (10 - i * 3.6), 1.05, seg=12, bv=0) for i in range(5)]; m.cyl(D, 'steel', g + Y * 13, g + Y * 14.6, 1.3, 1, 8, bv=.15); m.cut(D, B, off(g, [(5.6, 3.4), (8, 2.8), (8, -2.8), (5.6, -3.4)]), g.x, 5, k=.6); m.shell(D, A, [(-1.8, 0, 0, 1.2, 4.4, .4), (2, 0, 0, 1.2, 4.4, .4)], o=g - Y * 12)
         up = [(8, 1.7), (30, 2.8), (54, 7), (74, 13.6)]; lo = [(70, 9.4), (54, 3.6), (30, -.5), (8, -1.6)]; m.cut(D, 'steel', off(g, up + lo), g.x, 1, k=.9); m.cut(D, 'glow', off(g, [(70, 9), (54, 3.3), (30, -.8), (12, -1.8), (12, -.9), (30, .2), (54, 4.2)]), g.x, .8, k=.2); m.cut(D, 'black', off(g, [(10, 1.4), (30, 2.4), (44, 4.6), (44, 3.4), (30, 1.4), (10, .4)]), g.x, 1.4, k=.2)
         m._obb(D, g - Y * 38 + Z * 3, (.6, 32, 3), Matrix.Identity(3)); m.keel(P, B, [(-10, 64.4, 1.1), (-10, 67.4, 1.1), (6, 64.8, 1.2), (26, 58.6, 1.2), (43, 50, 1), (42, 47.4, .9), (26, 55.4, 1.1), (6, 61.6, 1.2)], 12.6, .25); [m.keel(P, T, [(y, z - 1.9, 1.5), (y, z + 1.9, 1.5), (y + 1.8, z + 1.5, 1.5), (y + 1.8, z - 2.3, 1.5)], 12.6, .15) for y, z in ((-8, 65.7), (14, 60.6), (36, 52.2))]

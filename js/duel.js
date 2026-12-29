@@ -6,7 +6,7 @@ import './moves.js'; import './moves2.js'; import './moves3.js'; import './moves
 import { world, near, crush, topple, floorAt, breach, IN, WALL } from './world.js';
 import { inp, axes, look2, easy } from './input.js';
 import { lens, softMin, ROOM } from './lens.js';
-import { STYLE, hitstop, star, bar, spark, boom, dust, ring, shake, light, puff, ZERO, slowmo, debris, trace, feel, punch, buzz, inkSplash, weld, arc, INK } from './fx.js';
+import { STYLE, hitstop, star, bar, spark, boom, dust, ring, shake, light, puff, ZERO, slowmo, debris, trace, feel, punch, buzz, inkSplash, weld, spill, arc, INK } from './fx.js';
 import { play, setEar, HULL, BLADE, duckMusic } from './audio.js'; import { scorch, spotArena } from './arena.js';
 import { KIT, STR, EXEC, HABIT, voice } from './kit.js';
 import { Sig, SHOW, FLOOR } from './show.js';
@@ -89,7 +89,7 @@ export class Duel {
   /** a skill: q, f, r. The sun at noon and the king's blood are settled here */
   skill(f, k) {
     const s = f.kit[k], n = f.name + k.toUpperCase(); f.cd[k] = s.c * (f.me ? 1 : 1.2) * (this.opt.cdK && f.me ? this.opt.cdK : 1); f.emp = 1; if (f.name === 'sun' && f.sunp >= 5) { f.sunp = 0; f.emp = 1.55; ring(f.chest(c), 60, .4, f.kit.glow, 6); play('bell', f.p, 196, 1.2); this.g.ui.pop('滿功率', '#ffd98a'); } if (f.name === 'king') { f.hp = Math.max(1, f.hp - f.max * .035); f.fl = .7; }
-    const m = this.attack(f, n, f.me ? 1.24 : 1.06); star(f.T.wb, 17, f.kit.glow, f.T.dir(d0), .26, STYLE[f.name]); m.emp = f.emp > 1 ? 1 : 0; m.dk = f.emp; m.sk = 1; if (f.me) { feel.zoom.v -= 12; buzz(14); this.g.ui.call?.(s.n); } return m;
+    const m = this.attack(f, n, f.me ? 1.24 : 1.06); star(f.T.wb, 12.5, f.kit.glow, f.T.dir(d0), .26, STYLE[f.name]); m.emp = f.emp > 1 ? 1 : 0; m.dk = f.emp; m.sk = 1; if (f.me) { feel.zoom.v -= 12; buzz(14); this.g.ui.call?.(s.n); } return m;
   }
   /** the art: everybody stops and looks */
   /** one of the large shapes of a skill, laid where the table says */
@@ -181,7 +181,7 @@ export class Duel {
     if (sup || light_) play('clang', at, 1.5, .2, HULL[o.name], (M.blunt || B ? HULL : BLADE)[f.name]); else play('blow', at, s, HULL[o.name], (M.blunt || B ? HULL : BLADE)[f.name], f.n2); if (E > 1.2 && !sup) play('boom', at, .7);
     shake((sup ? .16 : light_ ? .3 : 1.05) * s); if (!light_) { punch((o.me ? -.022 : .012) * s, rand(-.008, .008) * s, (o.me ? .03 : .015) * s * (rand() < .5 ? -1 : 1)); feel.zoom.v -= 28 * s * ck; buzz(o.me ? 20 + 40 * s : 10 + 16 * s); if (s > .72) { debris(at, 7 * s | 0, 30 + 40 * s, 12, .8); dust(o.p, 10 + 16 * s, 6 * s | 0, biome.dust); } }
     /* the cut itself, drawn across the wound in the direction it travelled */ if (!sup && f.name === 'sakura') { b.subVectors(f.T.wb, f.T.pb); if (B || M.blunt || b.lengthSq() < 1) b.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)); b.normalize().multiplyScalar(16 + 18 * s); a.copy(at).sub(b); c.copy(at).add(b); this.slashLine(a, c, f.kit.glow, 1.1 + 1.2 * s, .1 + .06 * s); }
-    d0.set(nx, M.up ? 1.1 : M.slam || M.ov ? -.9 : .12, nz); star(at, sup ? 9 : light_ ? 14 : 20 + 26 * s * s, f.kit.glow, d0, sup ? .12 : light_ ? .16 : .2 + .14 * s, STYLE[f.name]); o.hit = 1; if (!sup) { d0.multiplyScalar(.8); spark(at, 5 + 28 * s | 0, 70 + 110 * s, f.kit.glow, d0); if (!light_) light(at, f.kit.glow, 1300 + 1700 * s, 200); } if (last && !light_ && !B && s > .5 && !(ctr || q?.iai || q?.full)) slowmo(.32, .2); if (M.di && !B) this.burst6(f, o, at, nx, nz, q); else if (pun && s > .4) { this.ink(at, a.set(nx, .3, nz), 'punish', .8 + .5 * s); this.flashPost('punish', .75, .32); punch(-.012, 0, side6(.055)); feel.zoom.v -= 34; } if (!sup && !light_ && (s > .62 || ctr || pun)) { weld(at, a.set(nx, .3, nz), s); G.hype(ctr || pun ? .5 : .3 * s); } if (ctr || q?.iai || q?.full) { slowmo(.3, .32); ring(at, 80, .4, [1, .9, .6], 6); light(at, f.kit.glow, 7000, 300); }
+    d0.set(nx, M.up ? 1.1 : M.slam || M.ov ? -.9 : .12, nz); star(at, sup ? 9 : light_ ? 14 : 20 + 26 * s * s, f.kit.glow, d0, sup ? .12 : light_ ? .16 : .2 + .14 * s, STYLE[f.name]); o.hit = 1; if (!sup) { d0.multiplyScalar(.8); spark(at, 4 + 12 * s | 0, 70 + 110 * s, f.kit.glow, d0); if (!light_) spill(at, d0, STYLE[f.name], s); if (!light_) light(at, f.kit.glow, 1300 + 1700 * s, 200); } if (last && !light_ && !B && s > .5 && !(ctr || q?.iai || q?.full)) slowmo(.32, .2); if (M.di && !B) this.burst6(f, o, at, nx, nz, q); else if (pun && s > .4) { this.ink(at, a.set(nx, .3, nz), 'punish', .8 + .5 * s); this.flashPost('punish', .75, .32); punch(-.012, 0, side6(.055)); feel.zoom.v -= 34; } if (!sup && !light_ && (s > .62 || ctr || pun)) { weld(at, a.set(nx, .3, nz), s, f.kit.glow); G.hype(ctr || pun ? .5 : .3 * s); } if (ctr || q?.iai || q?.full) { slowmo(.3, .32); ring(at, 80, .4, [1, .9, .6], 6); light(at, f.kit.glow, 7000, 300); }
     this.wound(o, at); if (ice) this.thaw(o); if (!solid || o.hp <= 0) { if (!(o.name === 'mount' && this.rocky(o, B, M, q, at))) { this.react(f, o, k, B, M, q, nx, nz, ctr || pun, last, s); if (q) this.edge(o, q); this.frames(f, o, q, 'hit'); } } else if (!light_) { ring(at, 26, .25, [1, .9, .7], 3); }
     if (!o.air) o.stag += (sup ? 1 : light_ ? 3 : B?.heavy || M.slam ? 17 : 8) * (f.kit.sg || 1) * (ctr ? 1.5 : 1); this.checkStag(o); this.checkHp(o, f); return 'hit';
   }

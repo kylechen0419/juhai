@@ -3,11 +3,11 @@ so plates never tear and nothing shears. Rings, wings and trees keep their true 
 from mathutils import Vector
 # (width, depth, height) per part; L and R may differ
 BODY = {
-    'sun':     dict(thigh=(1.04, 1, 1.08), shin=(1.02, 1, 1.12), torso=(1.02, 1, 1.01), foot=(1.14, 1.1, 1)),
+    'sun':     dict(pelvis=(1.2, 1, 1), thigh=(1, 1, 1.1), shin=(1, 1, 1.12), foot=(1.04, 1.04, 1.04), head=(1, 1, 1)),
     'bone':    dict(pelvis=(1.08, 1.08, 1), torso=(1.1, 1.08, 1), thigh=(1.12, 1.1, 1), shin=(1.12, 1.08, 1.02), foot=(1.2, 1.08, 1.04), uarm=(1.1, 1.1, 1.02), farm=(1.16, 1.14, 1.04), hand=(1.08, 1.08, 1.08)),
     'king':    dict(torso=(1.03, 1, 1.05), thigh=(1, 1, 1.14), shin=(1, 1, 1.18), foot=(1.12, 1.12, 1), uarm=(.98, .98, 1.04), farm=(1, 1, 1.04)),
     'dragon':  dict(pelvis=(.94, .94, 1), torso=(.95, .95, 1.02), thigh=(.96, 1, 1.1), shin=(.92, .94, 1.14), foot=(1.06, 1.1, .96), uarm=(.92, .92, 1.03), farm=(.94, .94, 1.04)),
-    'flame':   dict(torso=(1.1, 1.08, .98), pelvis=(1.08, 1.06, 1), thigh=(1.12, 1.1, .98), shin=(1.12, 1.08, 1), foot=(1.22, 1.06, 1.04), uarmR=(1.2, 1.18, 1.04), farmR=(1.22, 1.2, 1.05), handR=(1.12, 1.12, 1.12), uarmL=(1.06, 1.06, 1), farmL=(1.08, 1.06, 1)),
+    'flame':   dict(torso=(1.1, 1.08, .98), pelvis=(1.08, 1.06, 1), thigh=(1.06, 1.08, .96), shin=(1.06, 1.04, .96), foot=(1.16, 1.06, 1.04), uarmR=(1.2, 1.18, 1.04), farmR=(1.22, 1.2, 1.05), handR=(1.12, 1.12, 1.12), uarmL=(1.06, 1.06, 1), farmL=(1.08, 1.06, 1)),
     'lion':    dict(torso=(1.07, 1.08, .99), pelvis=(1, 1, 1), thigh=(1.1, 1.12, 1.03), shin=(1, 1, 1.06), foot=(1.2, 1.1, 1), uarm=(1.06, 1.06, 1.02), farm=(1.12, 1.1, 1.04), hand=(1.1, 1.1, 1.1)),
     'moth':    dict(pelvis=(.88, .9, 1), torso=(.9, .9, 1.02), thigh=(.86, .9, 1.16), shin=(.84, .88, 1.2), foot=(.98, 1.06, .94), uarm=(.84, .86, 1.05), farm=(.86, .88, 1.08)),
     'mount':   dict(pelvis=(1.16, 1.12, .98), torso=(1.12, 1.12, .97), thigh=(1.2, 1.18, .9), shin=(1.22, 1.16, .92), foot=(1.34, 1.12, 1.1), uarm=(1.12, 1.12, 1), farm=(1.2, 1.18, 1.02), hand=(1.14, 1.14, 1.14)),
@@ -18,11 +18,13 @@ BODY = {
 }
 # heavyweight: the plates grow round the bones (width, depth), the joints stay exactly where they were
 BULK = {'uarm': (1.05, 1.05), 'farm': (1.05, 1.04), 'hand': (1.12, 1.08), 'torso': (1.04, 1.04), 'pelvis': (1.04, 1.04), 'thigh': (1.05, 1.05)}
-SLIM = {'moth': .35, 'dragon': .8, 'sakura': .85, 'phoenix': .9}      # how much of that a light machine takes on
+SLIM = {'sun': 0, 'moth': .35, 'dragon': .8, 'sakura': .85, 'phoenix': .9}      # how much of that a light machine takes on
+# how big the whole machine stands (1 = the champion). king and asura carry a wheel whose centre the game knows, so theirs is in BODY
+SIZE = dict(mount=1.1, bone=1.06, flame=1.03, abyss=1.05, lion=.98, dragon=.96, phoenix=.97, moth=.94, sakura=.95)
 RIGID = ('hand',)      # what a hand holds keeps its own proportions
 def snapshot(m): return {k: len(g[0]) for k, g in m.geo.items()}
 def reshape(m, name, own):
-    S = BODY[name]; k = lambda p: Vector(S.get(p) or S.get(p[:-1] if p[-1] in 'LR' else p) or (1, 1, 1))
+    S = BODY[name]; k = lambda p: Vector(S.get(p) or S.get(p[:-1] if p[-1] in 'LR' else p) or (1, 1, 1)) * SIZE.get(name, 1)
     old = {p: v[0].copy() for p, v in m.parts.items()}; new = {}
     for p, (pv, par) in m.parts.items():      # parents are always listed first
         if par is None: new[p] = pv.copy(); continue

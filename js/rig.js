@@ -1,3 +1,4 @@
+import { lord, N as LN, AXIS, JOINT } from './stand.js';
 // Rigid-part figures (one skinned mesh) and the titans built on them: planted feet, two-bone legs, key-pose attacks.
 import { THREE, casts, V, scene, paint, protos, clamp, lerp, angDiff, Spring3, Dyn, spring, TAU, noise1, sat, gust, cfg, U } from './core.js';
 import { Body, partBVH, phys } from './phys.js';
@@ -102,7 +103,7 @@ const GRIP = { sun: 17, moth: 16, abyss: 18, mount: 17, bone: -8, sakura: -8 };
 const breath = p => { p -= Math.floor(p); return p < .4 ? -Math.cos(p / .4 * Math.PI) : Math.cos((p - .4) / .6 * Math.PI); }; /* in quickly, out slowly */
 // stiffness (rad/s) and damping per joint: trunk leads, hands and head arrive last and swing a little past
 const SW = [13, 15, 10, 12.5, 11, 9, 12.5, 11, 13, 13, 15, 9, 12], SZ = [.86, .9, .72, .74, .68, .62, .74, .68, .9, .86, .95, 1, .6];
-const ZERO3 = V(), eul = new THREE.Euler(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), v6 = V(), v7 = V(), v8 = V(), v9 = V(), v10 = V();
+const ZERO3 = V(), eul = new THREE.Euler(), v1 = V(), v2 = V(), v3 = V(), v4 = V(), v5 = V(), v6 = V(), v7 = V(), v8 = V(), v9 = V(), v10 = V(), vA = V();
 const basis = (d, pole, m) => { v4.copy(d).normalize(); v5.crossVectors(v4, pole).normalize(); v6.crossVectors(v5, v4); return m.makeBasis(v4, v5, v6); };
 
 /** one group of joints a step nearer its pose: an implicit spring. Kept apart from the rest because it runs a few hundred times a frame */
@@ -120,6 +121,22 @@ export const SNAP = { k: 9, max: 15 };
 /** 對峙站姿: a machine this heavy stands like a tower. beats a second, how deep the knees give, how far the weight rocks */
 export const SPRINGY = { hz: .26, deep: .45, rock: .12 };
 export class Titan extends Rig {
+  /** stand like a statue that has motors: see stand.js. drop: begin on one knee, switched off, and rise after `wait` */
+  rule(drop, wait = 0) { const L = lord(this.name); this.stance = 'lord'; this.reign = { L, i: 0, x: Float32Array.from(drop ? L.drop : L.beats[0].to), v: new Float32Array(LN), wait, t: 0, held: 0, on: !drop, g: L.beats[0].g ? 1 : 0, w: drop ? 1 : 0 }; return this; }
+  /** one step of the motors. Full speed, hard brake, dead stop: the same every time */
+  motors(dt) {
+    const R = this.reign, B = R.L.beats[R.i], to = B.to, x = R.x, v = R.v, q = Math.sqrt(this.wm), C = this.cur; if (R.wait > 0) R.wait -= dt; else {
+      R.t += dt; let run = false; for (let i = 0; i < LN; i++) {
+        const A = AXIS[i], e = to[i] - x[i]; if (R.t < A[0] / q) { if (Math.abs(e) > 1e-4) run = true; continue; } if (e === 0) continue; const ae = Math.abs(e), top = Math.min(A[1] * q, Math.sqrt(2 * A[2] * q * q * ae)), h = A[2] * q * q * dt; v[i] = clamp(e > 0 ? top : -top, v[i] - h, v[i] + h);
+        if (Math.abs(v[i] * dt) >= ae || ae < 1e-4) { x[i] = to[i]; v[i] = 0; } else { x[i] += v[i] * dt; run = true; } }
+      R.g += clamp((B.g ? 1 : 0) - R.g, -3 * dt, 3 * dt); if (!run && !R.on) { R.on = true; R.held = 0; this.shiver = B.snd === 'slam' || B.snd === 'clash' ? .7 : .22; this.onLock?.(B.snd || 'latch', this); } if (R.on && (R.held += dt) > B.hold) { R.i = (R.i + 1) % R.L.beats.length; R.t = 0; R.on = false; } }
+    for (let i = 0; i < 16; i++) { C[JOINT[i]] = x[i]; this.cv[JOINT[i]] = 0; }
+  }
+  /** both arms go where the motors have put the fists */
+  arms(w) {
+    const R = this.reign, x = R.x, K = this.scale, sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), k = this.armK / 48.2, W = (o, i) => o.set(this.p.x + (cs * x[i] * k + sn * x[i + 2] * k) * K, this.p.y + x[i + 1] * K, this.p.z + (cs * x[i + 2] * k - sn * x[i] * k) * K), D = (o, i) => o.set(cs * x[i] + sn * x[i + 2], x[i + 1], cs * x[i + 2] - sn * x[i]).normalize();
+    this.fist('R', W(v1, 16), D(vA, 19), w); if (R.g < 1) this.fist('L', W(v1, 22), D(vA, 25), w); if (R.g > 0) { const g = this.grip; this.grip = R.L.beats[R.i].g || R.gl || g; R.gl = this.grip; this.hold2(R.g * w); this.grip = g; }
+  }
   constructor(name, scale = 1, solid = true) {
     super(name, scale); const P = this.P, S = scale; this.yaw = 0; this.v = V(); this.cur = Float32Array.from(POSE.idle); this.cv = new Float32Array(NJ); this.hs = { x: 0, v: 0 }; this.sway = new Spring3(); const F = this.F = FRAME[name] || o0; this.mass = F.m; const q = this.wm = 1 / Math.sqrt(F.m); this.ph = Math.random() * 200; this.bp = Math.random(); this.effort = 0; 
     this.shift = new Dyn(.4 * q, .72, -.5); this.gx = new Dyn(1.7 * q, .6, .4); this.gy2 = new Dyn(1.5 * q, .66, .4); this.bx = new Dyn(.62 * q, .8, 0); this.wT = Math.random() * 5; this.gT = Math.random() * 3; this.fT = 3 + Math.random() * 8; this.wx = this.ax = this.ay = 0;
@@ -155,10 +172,10 @@ export class Titan extends Rig {
   flinch(x, z, k, hi = 0) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fw = x * s + z * c, sd = x * c - z * s, q = k / this.mass, v = this.fx.v; v.x += fw * q * (1 + hi * .5); v.z -= sd * q * .9; v.y += (sd > 0 ? 1 : -1) * q * .55 * (.4 + Math.abs(sd)); this.hv = (this.hv || 0) - Math.min(26, q * 5); this.cv[6] += fw * q * 1.6; this.cv[9] += fw * q * .8; this.cv[18] += fw * q * .8; this.cv[11] -= q * .5; this.cv[20] += q * .5; this.shiver = Math.min(1.4, k * .42); this.effort = Math.min(1, this.effort + k * .06); }
   /** the feet follow the same score as the arms: when the next key asks for a new footing, that foot leaves the ground so as to land with it */
   steps(dt) {
-    const m = this.move; let E = null, left = .3; if (m) { const K = m.m.k; let i = 0; while (i < K.length - 1 && m.t > K[i][0]) i++; E = K[i][1]; left = (K[i][0] - m.t) / m.sp; }
+    const m = this.move; let E = null, left = .3; const R = !m && this.stance === 'lord' && this.reign; if (m) { const K = m.m.k; let i = 0; while (i < K.length - 1 && m.t > K[i][0]) i++; E = K[i][1]; left = (K[i][0] - m.t) / m.sp; }
     for (const l of this.legs) { const w = E && E[l.s], up = w && w.length > 2 ? w : null; if (up) { if (!l.up) { l.up = up; l.k.x = l.p.x - this.p.x; l.k.y = l.p.y - this.p.y; l.k.z = l.p.z - this.p.z; l.t = 1; } l.up = up; continue; }
       if (l.up) { l.up = null; l.ox = l.oz = 0; l.t = 0; l.T = .3; l.y0 = l.yaw; l.from.copy(l.p); this.next = l === this.legs[0] ? 0 : 1; }
-      const ox = w ? w[0] : 0, oz = w ? w[1] : 0; if (ox === l.ox && oz === l.oz) continue; const far = Math.abs(ox - l.ox) + Math.abs(oz - l.oz); l.ox = ox; l.oz = oz; if (far > 5 && this.y <= .2 * this.scale && m) { l.y0 = l.yaw; l.from.copy(l.p); l.t = 0; l.T = clamp(left * .92, .12, .55) * Math.max(1, Math.sqrt(this.scale)); l.hard = far > 18; } }
+      const ox = R ? l.x * R.L.beats[0].w : w ? w[0] : 0, oz = R ? l.x * R.L.beats[0].z : w ? w[1] : 0; if (ox === l.ox && oz === l.oz) continue; const far = Math.abs(ox - l.ox) + Math.abs(oz - l.oz); l.ox = ox; l.oz = oz; if (far > 5 && this.y <= .2 * this.scale && m) { l.y0 = l.yaw; l.from.copy(l.p); l.t = 0; l.T = clamp(left * .92, .12, .55) * Math.max(1, Math.sqrt(this.scale)); l.hard = far > 18; } }
   }
   /** a foot carried through the air towards a place given from the hip: the kick */
   lift(l, dt) {
@@ -191,17 +208,18 @@ export class Titan extends Rig {
       if (m.m.hit && !m.ov && m.t >= m.m.hit[1] && !m.sk) { m.ov = 1; let i = 0; while (i < K.length - 1 && K[i][0] < m.m.hit[1] - .06) i++; const E = K[i][1], A = i ? K[i - 1][1] : m.from; for (let j = 0; j < 24; j++) W[j] += clamp((E[j] - A[j]) * SNAP.k, -SNAP.max, SNAP.max); }
       if (m.t >= m.m.len && this.move === m) { this.move = null; m.end?.(); } }
     if (!this.move) { if (Math.abs(C[27]) > 3.2) C[27] -= TAU * Math.round(C[27] / TAU); if (Math.abs(C[16]) > 3.2) C[16] -= TAU * Math.round(C[16] / TAU); if (Math.abs(C[29]) > 3.2 && this.P.disc !== 100) C[29] -= TAU * Math.round(C[29] / TAU); } const st = this.stance, rest = POSE[st] || POSE.idle, fast = m ? 2.1 * Math.max(1, msp) : (QUICK[st] || .62) * this.wm, FF = this.F.f, own = FF && !dead(st) ? st === 'fight' ? 1 : st === 'idle' ? .45 : .3 : 0;
+    const reign = st === 'lord' && this.reign && !m; if (reign) { if (dt) this.motors(dt); else for (let i = 0; i < 16; i++) C[JOINT[i]] = this.reign.x[i]; }
     for (let j = 0; j < 13; j++) {
-      const w = SW[j] * fast, z = SZ[j], f = 1 + 2 * dt * z * w, h = dt * w * w, q = dt * h, inv = 1 / (f + q); let A = rest, E = rest, k = 1;
+      if (reign && (j < 3 || j > 8)) continue; const w = SW[j] * fast, z = SZ[j], f = 1 + 2 * dt * z * w, h = dt * w * w, q = dt * h, inv = 1 / (f + q); let A = rest, E = rest, k = 1;
       if (m) { const t = mt + 2 * z / w * msp * (j < 3 ? .9 : .72); let i = 0; while (i < K.length - 1 && t > K[i][0]) i++; const t0 = i ? K[i - 1][0] : 0; A = i ? K[i - 1][1] : m.from; E = K[i][1]; k = EASE[K[i][2]](clamp((t - t0) / (K[i][0] - t0))); }
       chase(C, W, A, E, FF, GR[j], k, f, q, h, inv, dt, !!m, own ? m ? (A === P0f ? 1 - k : 0) + (E === P0f ? k : 0) : own : 0);
     }
     // nothing here shares a clock: breath, weight, gaze and grip each run on their own irregular time
     const w = m ? .25 : clamp(sp / 14), a = clamp((this.legs[0].p.x - this.legs[1].p.x) * Math.sin(this.yaw) / S / 26 + (this.legs[0].p.z - this.legs[1].p.z) * Math.cos(this.yaw) / S / 26, -1, 1), alive = st !== 'dead', still = !m && sp < 3 && alive, N = this.time + this.ph;
-    this.effort = clamp(this.effort + dt * (m ? .22 : sp > 12 ? .05 : -.09)); this.bp += dt * (.2 * this.wm / Math.sqrt(S)) * (1 + .3 * noise1(N * .17) + this.effort * .9); const amp = alive ? .3 * (1 + this.effort) : 0, br = breath(this.bp) * amp, br2 = breath(this.bp - .13) * amp, br3 = breath(this.bp - .24) * amp;
+    this.effort = clamp(this.effort + dt * (m ? .22 : sp > 12 ? .05 : -.09)); this.bp += dt * (.2 * this.wm / Math.sqrt(S)) * (1 + .3 * noise1(N * .17) + this.effort * .9); const amp = alive && !reign ? .3 * (1 + this.effort) : 0, br = breath(this.bp) * amp, br2 = breath(this.bp - .13) * amp, br3 = breath(this.bp - .24) * amp;
     if (dt) {
       if ((this.wT -= dt) < 0) { this.wT = 3.4 + Math.random() * 6; const q = .45 + Math.random() * .55; this.wx = this.wx > 0 ? -q : q; } this.shift.to(0, dt);
-      if ((this.gT -= dt) < 0) { const calm = st === 'idle'; this.gT = Math.random() < .35 ? .5 + Math.random() * .7 : 1.6 + Math.random() * 4; const away = Math.random() < (calm ? .3 : 0); this.ax = away ? (Math.random() - .5) * .3 : 0; this.ay = 0; } this.gx.to(m || !alive ? 0 : this.ax, dt); this.gy2.to(m || !alive ? 0 : this.ay, dt); this.bx.to(m || !alive ? 0 : this.ax, dt);
+      if ((this.gT -= dt) < 0) { const calm = st === 'idle'; this.gT = Math.random() < .35 ? .5 + Math.random() * .7 : 1.6 + Math.random() * 4; const away = Math.random() < (calm ? .3 : 0); this.ax = away ? (Math.random() - .5) * .3 : 0; this.ay = 0; } this.gx.to(m || !alive || reign ? 0 : this.ax, dt); this.gy2.to(m || !alive ? 0 : this.ay, dt); this.bx.to(m || !alive || reign ? 0 : this.ax, dt);
       
     }
     // inertia: the trunk leans into a start, is thrown on by a stop, and is dragged behind a turn while the head already looks ahead
@@ -224,7 +242,7 @@ export class Titan extends Rig {
       else if (n === 'n') { y += this.lookYaw - this.open.x * .7 + this.gx.x - T0.y * 1.7 - this.bx.x * .28; x += this.lookPitch + this.gy2.x - br2 * .032 - T0.x * .5 - fx * .5; z += -T0.z * .6; } else if (n === 'h') x += br3 * .035;
       eul.set(x, y, z, j < 3 ? 'YXZ' : 'XYZ'); B[KEYS[n]].quaternion.setFromEuler(eul);
     }
-    { const q = LIVE[this.name], U4 = this.uEx.value; if (q) { this.flutter = Math.max(0, this.flutter - dt * 1.6); const fl = q[2] + this.flutter * 9 + w * 3; this.fph = (this.fph || 0) + dt * fl; const s = Math.sin(this.fph), g = q[0] * (1 + this.flutter * 2.4); U4.x = C[29] + s * g + this.effort * .05; U4.y = C[30] + Math.sin(this.fph - .9) * q[1] * (1 + this.flutter * 2.4); U4.z = C[31] - T0.y * 2.6 - this.tl.p.z * 1.4; U4.w = C[32] + br * .03 - w * .1; } }
+    { const q = LIVE[this.name], U4 = this.uEx.value; if (q) { this.flutter = Math.max(0, this.flutter - dt * 1.6); const fl = reign ? 0 : q[2] + this.flutter * 9 + w * 3; this.fph = (this.fph || 0) + dt * fl; const s = reign ? 0 : Math.sin(this.fph), g = q[0] * (1 + this.flutter * 2.4); U4.x = C[29] + s * g + this.effort * .05; U4.y = C[30] + (reign ? 0 : Math.sin(this.fph - .9)) * q[1] * (1 + this.flutter * 2.4); U4.z = C[31] - T0.y * 2.6 - this.tl.p.z * 1.4; U4.w = C[32] + br * .03 - w * .1; } }
     // body height: never further from a planted foot than the leg is long
     const heel = this.F.heel * (st === 'fight' || QUICK[st] ? 1 : st === 'idle' ? .5 : 0), rise = 12 * Math.sin(heel), base = this.legs[0].h.y, off = B.pelvis.rest.y - base, gy = this.gy = this.gy === undefined || !dt ? this.gd.set(g) : this.gd.to(g, dt); this.p.y = gy + Y; { const o = dt ? this.open.to(!m && st === 'fight' && !air ? this.face * (1 - w * .5) : 0, dt) : this.open.x; this.root.rotation.y = this.yaw + C[27] + o; } const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); let hy = base - (C[24] + 1.7 + b1 * SPRINGY.deep - 1.7 * (1 - bk)) * this.legK - w * 2.5 + Math.abs(a) * -1.5 * w + br * .16 - Math.abs(sh) * .9 + heel * 5;
     if (!air) for (const l of this.legs) { if (l.up) continue; const qx = l.h.x + C[25], hx = this.p.x + (cs * qx + sn * C[26]) * S, hz = this.p.z + (cs * C[26] - sn * qx) * S, d2 = ((l.p.x - hx) ** 2 + (l.p.z - hz) ** 2) / S / S, R = (l.la + l.lb) * .992; hy = Math.min(hy, (l.p.y - this.p.y) / S + l.ank + rise + Math.sqrt(Math.max(90, R * R - d2))); }
@@ -239,17 +257,20 @@ export class Titan extends Rig {
       const qf = Q3.setFromEuler(eul.set(l.pitch + heel, angDiff(this.yaw, l.yaw) + l.x * this.F.toe, 0, 'YXZ')); bf.quaternion.copy(qs).invert().multiply(qf);
     }
     this.root.updateMatrixWorld(true); if (!air) { this.keepUp('uarmR', B.handR, ZERO3, 7 * S, .8); this.keepUp('uarmL', B.handL, ZERO3, 7 * S, .8); this.keepUp('handR', B.handR, this.tip, .6 * S, 1.5); }
-    if (this.grip && C[28] > .02 && !dead(st)) this.hold2(C[28]);
+    if (this.reign) { const R = this.reign; R.w = dt ? clamp(R.w + (reign ? dt * 4 : -dt * 6)) : reign ? 1 : R.w; if (R.w > 0) this.arms(R.w * R.w * (3 - 2 * R.w)); else if (st !== 'lord') this.reign = null; }
+    if (this.grip && C[28] > .02 && !dead(st) && !reign) this.hold2(C[28]);
     for (const b of this.bodies) b.set(this.b[b.part].matrixWorld, b.s === 1 && !b.r);
     this.pa.copy(this.wa); this.pb.copy(this.wb); { const lf = this.move?.m.left ? 'handL' : 'handR'; if (lf !== this.edge) { this.edge = lf; this.fresh = 2; } this.at(lf, this.hilt, this.wa); this.at(lf, this.tip, this.wb); } if (this.fresh > 0 && this.fresh--) { this.pa.copy(this.wa); this.pb.copy(this.wb); } if (dt > 1e-4) this.tv = v1.subVectors(this.wb, this.pb).length() / dt; this.trail?.add(v1.copy(this.wa).lerp(this.wb, .35), this.wb, dt > 0 && this.cutting() && (!this.move.m.blunt || this.move.m.left && this.dual || this.name === 'mount'), dt, v2.setFromMatrixPosition(B[this.move?.m.left ? 'uarmL' : 'uarmR'].matrixWorld), !!this.move && (this.move.m.slam || this.move.m.brk || this.move.sk > 0 || this.move.full));
   }
-  /** the second hand closes on the shaft: two-bone reach from the left shoulder, blended in by w and let go when the shaft is out of reach */
-  hold2(w) {
-    const B = this.b, S = this.scale, u = B.uarmL, f = B.farmL, h = B.handL, T = v1.set(0, -4, this.grip).applyMatrix4(B.handR.matrixWorld), H = v2.setFromMatrixPosition(u.matrixWorld), D = v7.subVectors(T, H).divideScalar(S), la = f.rest.length(), lb = h.rest.length(), L = (la + lb) * .995, d0 = D.length(); w *= clamp(1 - (d0 - L) / 9); if (w <= .01) return; const d = clamp(d0, 9, L); D.normalize();
-    const tq = B.torso.getWorldQuaternion(Q3), pole = v8.set(.62, -.7, -.35).applyQuaternion(tq); pole.addScaledVector(D, -pole.dot(D)).normalize(); const ca = clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1), sa = Math.sqrt(1 - ca * ca), kn = v9.copy(D).multiplyScalar(ca * la).addScaledVector(pole, sa * la), sh = v10.copy(D).multiplyScalar(d).sub(kn), back = v3.set(0, 0, -1);
+  /** the second hand closes on the shaft */
+  hold2(w) { v1.set(0, -4, this.grip).applyMatrix4(this.b.handR.matrixWorld); vA.set(0, 0, 1).transformDirection(this.b.handR.matrixWorld); this.fist('L', v1, vA, w, 9); }
+  /** a two-bone reach: the fist of side s goes to T, what it holds lies along Z; blended in by w and let go when T is out of reach */
+  fist(s, T, Z, w, far = 1e3) {
+    const B = this.b, S = this.scale, R = s === 'R', u = R ? B.uarmR : B.uarmL, f = R ? B.farmR : B.farmL, h = R ? B.handR : B.handL, H = v2.setFromMatrixPosition(u.matrixWorld), D = v7.subVectors(T, H).divideScalar(S), la = f.rest.length(), lb = h.rest.length(), L = (la + lb) * .995, d0 = D.length(); w *= clamp(1 - (d0 - L) / far); if (w <= .01) return; const d = clamp(d0, 9, L); D.normalize();
+    const tq = B.torso.getWorldQuaternion(Q3), pole = v8.set(R ? -.62 : .62, -.7, -.35).applyQuaternion(tq); pole.addScaledVector(D, -pole.dot(D)).normalize(); const ca = clamp((la * la + d * d - lb * lb) / (2 * la * d), -1, 1), sa = Math.sqrt(1 - ca * ca), kn = v9.copy(D).multiplyScalar(ca * la).addScaledVector(pole, sa * la), sh = v10.copy(D).multiplyScalar(d).sub(kn), back = v3.set(0, 0, -1);
     basis(kn, pole, M1); basis(f.rest, back, M2); const qu = Q1.setFromRotationMatrix(M1.multiply(M2.transpose())); QA.copy(tq).invert().multiply(qu); u.quaternion.slerp(QA, w); basis(sh, pole, M1); basis(h.rest, back, M2); const qf = Q2.setFromRotationMatrix(M1.multiply(M2.transpose())); QA.copy(qu).invert().multiply(qf); f.quaternion.slerp(QA, w);
     // the fist turns until its hollow lies along the shaft
-    const z = v5.set(0, 0, 1).transformDirection(B.handR.matrixWorld), y = v6.copy(sh).normalize().negate(); y.addScaledVector(z, -y.dot(z)); if (y.lengthSq() > .02) { y.normalize(); v4.crossVectors(y, z); M1.makeBasis(v4, y, z); QA.setFromRotationMatrix(M1).premultiply(Q3.copy(qf).invert()); h.quaternion.slerp(QA, w); } u.updateMatrixWorld(true);
+    const y = v6.copy(sh).normalize().negate(); y.addScaledVector(Z, -y.dot(Z)); if (y.lengthSq() > .02) { y.normalize(); v4.crossVectors(y, Z); M1.makeBasis(v4, y, Z); QA.setFromRotationMatrix(M1).premultiply(Q3.copy(qf).invert()); h.quaternion.slerp(QA, w); } u.updateMatrixWorld(true);
   }
   /** nothing it holds goes through the ground: if point l of bone o would sink below the surface, joint n turns (up to lim) until it rests on it */
   keepUp(n, o, l, gap, lim) {

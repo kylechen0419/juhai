@@ -25,13 +25,25 @@ def material(n):
 
 class Model:
     def __init__(s, name, uv=10, seed=1):
-        s.name, s.uv, s.parts, s.geo, s.col, s.pts = name, uv, {}, {}, [], []
+        s.name, s.uv, s.parts, s.geo, s.col, s.pts, s.wear = name, uv, {}, {}, [], [], {}
         s.r = random.Random(seed)
     def part(s, name, pivot=(0, 0, 0), parent=None): s.parts[name] = (Vector(pivot), parent)
 
     # ---- low level
     def _add(s, p, m, bm, mat):
+        m = getattr(s, 'alias', {}).get(m, m)
         bm.transform(mat); bm.normal_update()
+        if m.startswith('paint'):      # painted steel knows how far every point is from an edge, there the paint wears through
+            lay = bm.verts.layers.float.get('w')
+            if not lay:
+                lay = bm.verts.layers.float.new('w')
+                for v in bm.verts: v[lay] = getattr(s, 'worn', 1)
+                big = [] if getattr(s, 'worn', 1) == 0 else [f for f in bm.faces if f.calc_area() > 2.5]
+                if big:
+                    bmesh.ops.inset_individual(bm, faces=big, thickness=.4, use_even_offset=True)
+                    for f in big:
+                        for v in f.verts: v[lay] = 0
+            s.wear.setdefault((p, m), []).extend(v[lay] for v in bm.verts)
         V, F, U = s.geo.setdefault((p, m), ([], [], []))
         o = len(V); bm.verts.index_update(); V += [v.co.copy() for v in bm.verts]
         for f in bm.faces:
@@ -171,6 +183,7 @@ class Model:
             me = bpy.data.meshes.new(f'{p}.{m}'); pv = s.parts[p][0]
             me.from_pydata([v - pv for v in V], [], F); uv = me.uv_layers.new(name='UVMap')
             uv.data.foreach_set('uv', [x for u in U for x in u]); me.materials.append(material(m))
+            if (p, m) in s.wear: w2 = me.uv_layers.new(name='Wear'); W = s.wear[p, m]; w2.data.foreach_set('uv', [x for f in F for i in f for x in (W[i], 0)]); me.uv_layers.active = uv
             me.polygons.foreach_set('use_smooth', [True] * len(F))
             if m not in ('cape', 'silk', 'bloom', 'fossil', 'moss'): me.set_sharp_from_angle(angle=math.radians(48))
             ca = me.color_attributes.new('Col', 'BYTE_COLOR', 'POINT'); ca.data.foreach_set('color', [1.] * 4 * len(V)); me.color_attributes.active_color = ca
