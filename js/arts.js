@@ -1,16 +1,19 @@
 // What the thirty-six skills and the twelve arts do besides moving a body: things thrown, grown, called down. All of it lives in a fixed pool of records.
 import { V, clamp, lerp, rand, TAU, U, angDiff, biome } from './core.js';
+import { card, POP } from './burst.js';
 import { phys } from './phys.js';
 import { near, topple, floorAt, IN } from './world.js';
 import { bar, spark, boom, dust, ring, shake, light, puff, ZERO, slowmo, debris, buzz } from './fx.js';
 import { play, HULL } from './audio.js';
 import { prop, along, spin, water } from './props.js';
 const a = V(), b = V(), c = V(), d = V(), e = V(), TG = V(), UP = V(0, 1, 0), gnd = (x, z) => phys.ground(x, z);
-const HOT = { fire: [6, 1.9, .35], ice: [1.4, 2.6, 4], water: [.7, .95, 1], moth: [1.6, 4, 6], petal: [6, .9, .5], dark: [7, .5, .2], jade: [.6, 4, 2.4], gold: [5, 3, .9] };
+const HOT = { fire: [3.2, 1.15, .24], glow: [1.7, .55, .1], ice: [1.4, 2.6, 4], water: [.7, .95, 1], moth: [1.6, 4, 6], petal: [6, .9, .5], dark: [7, .5, .2], jade: [.6, 4, 2.4], gold: [5, 3, .9] };
 // one shared note for every puff in here, so that a flame costs no memory
 const N = { life: 1, s0: 1, s1: 1, c: HOT.fire, add: 0, em: 0, a: 1, d: 1, g: 0 };
+const LICK = { v: d, heat: .9, d: 2, f: 0, r: 0 };
 const pf = (p, v, life, s0, s1, col, al = .7, add = 1, em = 1, g = 0) => { N.life = life; N.s0 = s0; N.s1 = s1; N.c = col; N.a = al; N.add = add; N.em = em; N.g = g; N.d = 1; puff(p, v, N); };
-const flame = (p, s, up = 30) => pf(p, d.set(rand(-9, 9), rand(.4, 1) * up, rand(-9, 9)), rand(.3, .6), s * .6, s * 1.6, HOT.fire, .5);
+/** a lick of real fire; every other one is only its glow */
+const flame = (p, s, up = 30) => { d.set(rand(-9, 9), rand(.4, 1) * up, rand(-9, 9)); if (Math.random() < .4) { LICK.f = Math.random() * 5 | 0; LICK.r = rand(-1.4, 1.4); card(p, POP, s * .7, s * 1.25, rand(.32, .55), LICK); } else if (Math.random() < .3) spark(p, 2, 50, HOT.glow, UP); };
 const cut = (x, z, r, dir) => { for (const q of near(x, z, r)) topple(q, dir); };
 const WHITE = [1, .86, .58], SUNR = [7, 2.7, .7];
 const WINGC = [.16, .62, 1], fly = (p, v, t, k) => { const f = .25 + .95 * Math.sin(t); prop('wing', p, along(v, f), k, k, k, WINGC); prop('wing', p, along(v, Math.PI - f), k, k, k, WINGC); };

@@ -5,6 +5,7 @@ import { inp } from './input.js';
 import { phys } from './phys.js';
 import { prim } from './world.js';
 import { ring, star, NOISE, solidStep, solidClear } from './solid.js';
+import { card, setBurst, burstStep, burstClear, HOT, POP, DUST, WISP } from './burst.js';
 // Every particle is written once, when it is born; the vertex shader then works out where it is from its age alone:
 //   x(t) = x0 + v0 (1 - e^-dt) / d      y also falls by g (t - (1 - e^-dt) / d) / d
 const N = 1600, geo = new THREE.InstancedBufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
@@ -18,7 +19,7 @@ const mat = new THREE.ShaderMaterial({
    v=(position.xy*.5+.5)*.5+vec2(mod(iX.y,2.),floor(mod(iX.y,4.)*.5))*.5;c=vec4(iC.rgb,iC.a*min(1.,h*8.)*pow(1.-h,add>.5?1.:1.3));vx=vec3(add,em,0.);
    vec4 m=viewMatrix*vec4(o,1.);m.xy+=p*sz;vN=normalize(mat3(transpose(viewMatrix))*vec3(p*.8,.7));vW=o;vx.z=smoothstep(.3,3.+sz*.6,-m.z);gl_Position=projectionMatrix*m;}`,
   fragmentShader: FOG_PARS + `uniform sampler2D puff;uniform vec3 uL,uA;varying vec2 v;varying vec4 c;varying vec3 vN,vx;void main(){float a=texture2D(puff,v).r;a=smoothstep(.02,.9,a)*c.a*vx.z;if(a<.004)discard;
-   vec3 l=mix(uA+uL*clamp(dot(vN,uSunD)*.6+.4,0.,1.),vec3(1.),vx.y);vec3 k=c.rgb*l;k=mix(fogged(k,vW),k,vx.y);gl_FragColor=vec4(k*a,a*(1.-vx.x));}`,
+   vec3 l=mix(uA+uL*clamp(dot(vN,uSunD)*.6+.4,0.,1.),vec3(1.),vx.y);vec3 k=c.rgb*l;/* what glows is hottest where it is thickest, and goes to a dull ember at its rim */if(vx.y>.5){float th=smoothstep(.15,.85,texture2D(puff,v).r);k*=vec3(.22+.78*th,.08+.92*th*th,.05+.95*th*th*th);a*=.35+.65*th;}k=mix(fogged(k,vW),k,vx.y);gl_FragColor=vec4(k*a,a*(1.-vx.x));}`,
 });
 const cloud = new THREE.Mesh(geo, mat); cloud.frustumCulled = false; cloud.renderOrder = 5; scene.add(cloud); let pn = 0, p0 = -1, wrap = false; geo.instanceCount = N; for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4;
 // motes: one draw call, never touched by the CPU. each lives in a box that wraps around the lens, so there is always some air between you and the thing you look at
@@ -38,14 +39,24 @@ function sendPuffs() { if (p0 < 0) return; pool.clearUpdateRanges(); if (wrap) p
 const rc = [0, 0, 0], tint = (c, k) => { rc[0] = c[0] * k; rc[1] = c[1] * k; rc[2] = c[2] * k; return rc; }, SMOKE = [.12, .1, .09], O1 = { life: 1, s0: 1, s1: 1, c: rc, a: 1, add: 0, em: 0, d: 1, g: 0 }, set = (life, s0, s1, c, a, add, em, d, g) => { O1.life = life; O1.s0 = s0; O1.s1 = s1; O1.c = c; O1.a = a; O1.add = add; O1.em = em; O1.d = d; O1.g = g; return O1; };
 const r3 = (s, o) => o.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(s * Math.cbrt(Math.random())), tv = V(), tp = V();
 export const cnt = n => Math.max(1, Math.round(n * q().part * dyn.part));
-export const dust = (p, size, n, col, up = .4) => { for (let i = 0; i < cnt(n); i++) { const a = rand(6.28), k = rand(.3, 1) * size; tv.set(Math.cos(a) * k, rand(.1, up) * size, Math.sin(a) * k); tp.copy(p).addScaledVector(tv, .25); puff(tp, tv, set(rand(1.4, 3.2), size * .2, size * rand(.6, 1.1), col, rand(.16, .36), 0, 0, 1.8, -.02 * size)); } };
-export const spark = (p, n, sp, col = [1, .55, .15], n0) => { for (let i = 0; i < cnt(n); i++) { r3(sp, tv); if (n0) tv.addScaledVector(n0, sp * .7); streak(p, tv, null, rand(.2, .7), col, .02 + sp * .0012); } };
+export const dust = (p, size, n, col, up = .4) => { if (size > 24) { dustRing(p, size * 1.5, col, .8); n *= .4; } for (let i = 0; i < cnt(n); i++) { const a = rand(6.28), k = rand(.3, 1) * size; tv.set(Math.cos(a) * k, rand(.1, up) * size, Math.sin(a) * k); tp.copy(p).addScaledVector(tv, .25); puff(tp, tv, set(rand(1.4, 3.2), size * .2, size * rand(.6, 1.1), col, rand(.16, .36), 0, 0, 1.8, -.02 * size)); } };
+/** hot steel is the colour of hot steel, whoever struck it; the machine's own colour only tints it */
+const IRON = [1, .56, .2], hot = c => { const m = Math.max(c[0], c[1], c[2], .01); for (let i = 0; i < 3; i++) SL[i] = IRON[i] * .72 + c[i] / m * .28; return SL; };
+export const spark = (p, n, sp, col = IRON, n0) => { hot(col); for (let i = 0; i < cnt(n); i++) { r3(sp, tv); if (n0) tv.addScaledVector(n0, sp * .7); streak(p, tv, null, rand(.18, .75) ** 1.2, SL, rand(.09, .2) + sp * .0006); } };
+/** an explosion: one fireball that turns to black smoke, a smaller one beside it, sparks, and a lamp's worth of light for a tenth of a second */
 export const boom = (p, s, col = [1, .42, .1]) => {
-  const nr = clamp(camera.position.distanceTo(p) / (s * 4), .12, 1); // right in front of the lens a blast must not white out the screen
-  for (let i = 0; i < cnt(12); i++) puff(tp.copy(p).add(r3(s * .3, tv)), r3(s * 1.7, tv), set(rand(.16, .42), s * .16, s * rand(.26, .46), tint(col, 2.3 * nr), .6 * Math.sqrt(nr), 1, 1, 3, 0));
-  for (let i = 0; i < cnt(8); i++) { tp.copy(p).add(r3(s * .4, tv)); r3(s * .9, tv).y += s * .3; puff(tp, tv, set(rand(1, 2.6), s * .4, s * rand(1, 1.7), SMOKE, .5, 0, 0, 1.6, 0)); }
-  spark(p, 14, s * 5, col); light(p, col, s * 60 * nr * nr, s * 9); shake(clamp(s * 14 / Math.max(6, camera.position.distanceTo(p)), 0, 1.2));
-};
+  const k = clamp(s, 5, 60), z = 7 + k * 1.05, T = .5 + k * .013; card(p, k > 13 ? HOT : POP, z * .72, z * 1.18, T, { v: tv.set(0, 6, 0), d: 1, heat: 1.15 });
+  if (k > 13) for (let i = 0; i < 2; i++) { r3(z * .55, tp); card(tv.copy(p).add(tp), POP, z * .4, z * .74, T * rand(.7, .95), { v: tp.multiplyScalar(1.4), heat: .9, f: i }); }
+  if (k > 9) card(tp.copy(p).setY(p.y + z * .3), WISP, z * .8, z * 1.7, 1.3 + k * .02, { v: tv.set(rand(-6, 6), 16, 0), c: SOOTY, a: .5, d: .8 });
+  spark(p, 12 + k * .5, 60 + k * 4, col); light(p, LAMP, 1500 + k * 260, 130 + k * 6); shake(clamp(s * 14 / Math.max(6, camera.position.distanceTo(p)), 0, 1.2));
+}; const SOOTY = [.3, .28, .27], LAMP = [1, .55, .22];
+/** the flash where steel meets steel, k 0..1: a short fireball no larger than a chest, pale dust shaken out of the joints. cold: ice, water, current: no fire, only the breath of it */
+export const hitFire = (p, d, k, cold) => {
+  const z = 9 + 17 * k; tv.copy(d).multiplyScalar(18 + 26 * k); if (!cold) card(p, k > .62 ? HOT : POP, z * .7, z * 1.05, .30 + .26 * k, { v: tv, d: 4, heat: 1.35 }); else card(p, DUST, z * .6, z * 1.35, .5 + .3 * k, { v: tv, d: 4, c: cold, a: .75 });
+  tv.copy(d).multiplyScalar(30 + 30 * k).setY(9); card(tp.copy(p), DUST, z * .5, z * (1.1 + .5 * k), .55 + .5 * k, { v: tv, d: 3, c: ASHY, a: .16 + .26 * k }); if (k > .5) { tv.set(-d.x * 14, 12, -d.z * 14); card(p, WISP, z * .7, z * 1.8, 1.1, { v: tv, c: ASHY, a: .42, d: 1.4 }); }
+}; const ASHY = [.62, .58, .54];
+/** what the ground gives up: a low rolling cloud round p, r wide */
+export const dustRing = (p, r, c, k = 1) => { const n = r > 70 ? 7 : 5, a0 = rand(6.28); for (let i = 0; i < n; i++) { const a = a0 + i / n * 6.283, x = Math.cos(a), z = Math.sin(a), s = r * rand(.24, .36); tp.set(p.x + x * r * .3, p.y + s * .35, p.z + z * r * .3); tv.set(x * r * 1.5, r * .16, z * r * 1.5); card(tp, DUST, s * .55, s * 1.3, rand(.8, 1.25), { v: tv, c, a: .5 * k, d: 2.6 }); } };
 export const muzzle = (p, d, s = .5, col = [1, .6, .2]) => { for (let i = 0; i < 3; i++) puff(tp.copy(p).addScaledVector(d, i * s * .4), tv.copy(d).multiplyScalar(4), set(.06, s * (1 - i * .25), s * .6, tint(col, 6), .9, 1, 1, 1, 0)); };
 // tracers, bolts, rope: stretched glowing bars
 export const streaks = []; const spare = []; const streak = (p, v, e, t, c, w) => { const o = spare.pop() || { p: V(), v: V(), e: V() }; o.p.copy(p); o.fly = !!v; if (v) o.v.copy(v); if (e) o.e.copy(e); o.t = o.T = t; o.c0 = c[0]; o.c1 = c[1]; o.c2 = c[2]; o.w = w; streaks.push(o); }; const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), 700); bars.frustumCulled = false; bars.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(2100), 3); scene.add(bars); let nb = 0;
@@ -57,11 +68,8 @@ export const INK = { black: [.011, .009, .012], red: [6.4, .62, .16], gold: [6.4
 const THEME = { impact: [INK.red, INK.gold], rush: [INK.jade, INK.white], parry: [INK.par, INK.navy], punish: [INK.punish, INK.gold], ca: [INK.red, INK.gold] }, SL = [0, 0, 0], sn = (c, k) => { SL[0] = c[0] * k; SL[1] = c[1] * k; SL[2] = c[2] * k; return SL; };
 /** a wet stroke thrown off the point of contact. dir: which way it flies; theme: which two colours it carries besides black; k: how much of it */
 export function inkSplash(p, dir, theme, k = 1) {
-  const T = THEME[theme] || THEME.impact, l = 1 / Math.max(.001, dir.length());
-  for (let i = 0; i < cnt(9 * k + 3); i++) { r3(38 * k + 14, tv).addScaledVector(dir, l * rand(20, 120) * (.6 + .5 * k)); puff(tp.copy(p).addScaledVector(tv, .03), tv, set(rand(.34, .72), 3, rand(8, 21) * (.6 + .4 * k), INK.black, .92, 0, 1, 4.4, 26)); }
-  for (let i = 0; i < cnt(13 * k + 5); i++) { r3(90, tv).addScaledVector(dir, l * rand(60, 230) * (.6 + .4 * k)); const n = i % 3; streak(tp.copy(p).addScaledVector(tv, .02), tv, null, rand(.2, .5), n ? n > 1 ? sn(T[1], .22) : sn(T[0], .24) : INK.black, rand(.25, .8) * (n ? .7 : 1.5)); }
-  for (let i = 0; i < 3; i++) puff(tp.copy(p), r3(8, tv), set(.1 + i * .02, 5 * k, (11 + i * 6) * k, i ? T[0] : T[1], .22 - i * .04, 1, 1, 2, 0));
-  if (theme === 'punish') for (let i = 0; i < 7; i++) { /* a crack in the picture: black forks out of a white heart */ r3(1, tv); tv.normalize(); const a0 = rand(26, 58) * k; tp.copy(p).addScaledVector(tv, a0 * .5).add(r3(7, dr0)); trace(p, tp, 1.5, INK.black, .2); dr1.copy(tp).addScaledVector(tv, a0 * .5).add(r3(9, dr0)); trace(tp, dr1, .9, i & 1 ? INK.black : sn(INK.punish, .3), .22); }
+  const T = THEME[theme] || THEME.impact, l = 1 / Math.max(.001, dir.length()), cold = theme === 'parry'; dr0.copy(dir).multiplyScalar(l); if (cold) card(p, DUST, 9 * k, 30 * k, .5, { c: [.7, .95, 1.3], a: .5, v: tv.copy(dr0).multiplyScalar(20) }); else { card(p, HOT, 17 * k, 27 * k, .5 + .1 * k, { v: tv.copy(dr0).multiplyScalar(26), heat: 1.4 }); card(p, WISP, 20 * k, 46 * k, 1.4, { v: tv.copy(dr0).multiplyScalar(24).setY(14), c: SOOTY, a: .5 }); }
+  for (let i = 0; i < cnt(22 * k + 8); i++) { r3(110, tv).addScaledVector(dr0, rand(60, 260) * (.6 + .4 * k)); const h = cold ? T[0] : IRON; streak(tp.copy(p).addScaledVector(tv, .02), tv, null, rand(.2, .7), sn(h, cold ? .18 : 1.1), rand(.12, .3)); }
 }
 const dr0 = V(), dr1 = V();
 /** a welder's rain and the arc that made it: long hot wires of orange metal, and for a twentieth of a second a hard white ring */
@@ -71,10 +79,10 @@ export function weld(p, n, k = 1, col) {
 }
 /** what flies out of the one that was hit is what the one who hit is made of. l wires, s soft lumps, f leaves, b current, r rubble: [how many, colour, speed, size, how it falls] */
 const SPILL = [
-  [['l', 12, [1.6, .7, .15], 150, .4], ['s', 4, [1.4, .5, .08], 40, 9, 0, 1]], [['l', 14, [.75, .78, .85], 170, .7], ['r', 4, .9, 60, 14]], [['l', 16, [.25, 1.5, .8], 230, .3], ['l', 5, [1.4, 1.2, .4], 150, .4]],
-  [['s', 9, [.012, .004, .012], 60, 15, 0, 0], ['l', 10, [1.6, .08, .08], 130, .4]], [['s', 9, [1.7, .42, .04], 70, 13, 40, 1], ['s', 4, [.05, .03, .025], 34, 18, 26, 0]], [['l', 12, [1, 1.45, 1.9], 190, .5], ['s', 6, [.75, .9, 1], 46, 13, -8, 0]],
+  [['l', 12, [1.6, .7, .15], 150, .4], ['l', 6, [1.6, 1, .5], 230, .25]], [['l', 14, [.75, .78, .85], 170, .7], ['r', 4, .9, 60, 14]], [['l', 16, [.25, 1.5, .8], 230, .3], ['l', 5, [1.4, 1.2, .4], 150, .4]],
+  [['l', 10, [1.6, .08, .08], 130, .4]], [['l', 16, [1.6, .7, .15], 170, .4]], [['l', 12, [1, 1.45, 1.9], 190, .5], ['s', 6, [.75, .9, 1], 46, 13, -8, 0]],
   [['b', 4, 0, 0, 34], ['l', 8, [.7, .95, 1.9], 200, .25]], [['r', 9, 0, 62, 20], ['s', 6, [.42, .34, .22], 46, 17, -10, 0]], [['s', 12, [.35, .95, 1], 95, 5, -120, 0], ['s', 4, [.2, .55, .6], 36, 15, -30, 0]],
-  [['f', 16, [1.25, .42, .62], 95, 2.6, -16], ['l', 5, [1.8, .3, .5], 210, .3]], [['f', 13, [1.7, .42, .07], 110, 3.6, -10], ['s', 4, [1.6, .5, .06], 46, 9, 30, 1]], [['l', 12, [1, .4, 1.9], 140, .4], ['f', 8, [1.5, 1, .3], 80, 2, -20]],
+  [['f', 16, [1.25, .42, .62], 95, 2.6, -16], ['l', 5, [1.8, .3, .5], 210, .3]], [['f', 13, [1.7, .42, .07], 110, 3.6, -10]], [['l', 12, [1, .4, 1.9], 140, .4], ['f', 8, [1.5, 1, .3], 80, 2, -20]],
 ];
 export function spill(p, n, st, k = 1) {
   const l = 1 / Math.max(.001, n.length()); for (const [t, c, col, sp, z, g = 0, add = 0] of SPILL[st] || SPILL[0]) {
@@ -90,65 +98,30 @@ const lump = () => { const g = new THREE.IcosahedronGeometry(1, 0), P = g.attrib
 /** a torn plate of armour: a ragged outline, thin, still holding the curve of the limb it came from */
 const plate = () => { const R = [1, .62, .95, .5, .88, .74, 1.05], n = R.length, v = [], uv = [], at = (i, y) => { const t = (i % n) / n * TAU, x = Math.cos(t) * R[i % n], z = Math.sin(t) * R[i % n] * .7; return [x, y + .42 * (1 - x * x) - .1 * z, z]; }, tri = (...q) => { for (const p of q) { v.push(...p); uv.push(p[0] * .5 + .5, p[2] * .5 + .5); } }, T = [0, .47, 0], B = [0, .35, 0]; for (let i = 0; i < n; i++) { const a = at(i, .06), b = at(i + 1, .06), c = at(i, -.06), d = at(i + 1, -.06); tri(T, b, a); tri(B, c, d); tri(a, b, d); tri(a, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
 let chunks, plates, dn = 0; const deb = [], lost = []; const ND = 160;
-export function initFx(tex) { mat.uniforms.puff.value = tex.puff; const mk = (g, m, uv) => { const o = new THREE.InstancedMesh(prim(g, m, uv).geometry, paint(), ND); o.count = 0; o.frustumCulled = false; casts(o); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; }; chunks = mk(lump(), 'stone', 1); plates = mk(plate(), 'bronze', .6); }
+export function initFx(tex) { mat.uniforms.puff.value = tex.puff; setBurst(tex.ba, tex.bb); const mk = (g, m, uv) => { const o = new THREE.InstancedMesh(prim(g, m, uv).geometry, paint(), ND); o.count = 0; o.frustumCulled = false; casts(o); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; }; chunks = mk(lump(), 'stone', 1); plates = mk(plate(), 'bronze', .6); }
 /** pl: how much of it is torn armour, the rest is masonry. Many crumbs, few big pieces */
 export const debris = (p, n, sp, size, pl = 0) => { for (let i = 0; i < cnt(n); i++) { r3(sp, tv); tv.y = Math.abs(tv.y) * 1.2; const o = deb.length >= ND ? deb[dn = (dn + 1) % ND] : lost.pop() || { p: V(), v: V(), q: new THREE.Quaternion(), w: V(), k: V() }; o.p.copy(p).add(r3(size * 1.5, tp)); o.v.copy(tv).multiplyScalar(1.25); o.v.y += 14; o.q.random(); o.pl = Math.random() < pl; const q = Math.random(); o.w.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(o.pl ? 9 - 4 * q : 6 - 3 * q); o.s = size * (.05 + .2 * q * q * q) * (o.pl ? 1.35 : 1); o.k.set(rand(.7, 1.3), rand(.6, 1.1), rand(.7, 1.5)); o.t = rand(2.4, 4.4); if (deb.length < ND && !deb.includes(o)) deb.push(o); } };
 // the solid effects (needles, horns of air, shock walls) live in solid.js and are handed on from here
 export { ring, star };
-// blade trails. Each machine swings a stuff of its own: the ribbon is the same, what fills it is not
+// which machine is which, by number: what flies off it (SPILL) and what colours its shards go by this
 export const STYLE = { sun: 0, bone: 1, dragon: 2, king: 3, flame: 4, lion: 5, moth: 6, mount: 7, abyss: 8, sakura: 9, phoenix: 10, asura: 11 };
-/** what fills a stroke, by machine: from u, y, A (life left), L (length along it), t and the colour K it makes o (light) and a (what it hides) */
-export const STUFF = `#if ST==0
-float n=ns(vec2(L*1.6-t*7.,y*7.)),m=smoothstep(0.,.3,A+(n-.55)*.8)*smoothstep(.3,.95,y);o=K*m+W*m*ln(y,.93,.07)+vec3(3.,1.2,.2)*step(.93,h1(floor(vec2(L*9.-t*9.,y*16.))))*smoothstep(0.,.2,A)*y;
-#elif ST==1
-float q=fract(L*1.9-t*2.6),up=q<.72?q/.72:(1.-q)/.28,top=.66+.34*up,s=smoothstep(0.,.3,A),d=top-y,w=.012+.02*(1.-s),m=smoothstep(0.,w,d)*smoothstep(.5,.6,y)*s,f=q<.72?1.:.18;/* the teeth of the saw, going by: ground steel on the long flank, dark on the short one, and only the very edge is hot */o=mix(vec3(.05,.053,.062),vec3(.5,.53,.6),f*(.35+.65*smoothstep(.55,1.,y)))*m*(.75+.25*ns(vec2(L*7.,y*40.)))+(vec3(4.4,1.5,.35)*ln(d,.012,.017)+vec3(2.6,.4,.06)*ln(y,.54,.05)*.45)*s*(1.-.9*step(1.5,SHP)*step(SHP,3.5));float sp=h1(vec2(floor(y*46.),floor(L*2.4-t*3.)));o+=vec3(5.,2.4,.7)*step(.9,sp)*smoothstep(.55,.25,y)*smoothstep(0.,.25,A+.1)*step(.25,fract(L*2.4-t*3.));a=.92*m;if(SHP>1.5&&SHP<3.5){o*=.55;a*=.5;}
-#elif ST==2
-float s=smoothstep(0.,.25,A);o=(K*1.3+W*.3)*s*(ln(y,.97,.018)+ln(y,.84,.013)*step(.12,fract(L*1.7))+ln(y,.7,.012)*step(.3,fract(L*2.3+.4))+ln(y,.54,.01)*step(.5,fract(L*1.3)))+W*ln(y,.97,.01)*s+K*.13*s*y;
-#elif ST==3
-float n=ns(vec2(L*.7-t*2.,y*34.))*.7+ns(vec2(L*2.1-t*3.,y*80.))*.3,s=smoothstep(0.,.25,A),th=smoothstep(.02,.1,n-.34-(1.-y)*.75-(1.-s)*.4)*smoothstep(.2,.5,y);/* a hundred wires drawn off one edge */a=.55*th*s;o=(mix(vec3(.5,.01,.02),vec3(3.2,.35,.22),smoothstep(.55,.95,y))*th+vec3(5.,3.6,2.8)*ln(y,.965,.014))*s;
-#elif ST==4
-float n=ns(vec2(L*1.1-t*5.,y*4.-t*3.))*.65+ns(vec2(L*2.7,y*9.-t*8.))*.35,q=A*1.15+(n-.5)*1.25-(1.-y)*.45,m=smoothstep(.0,.2,q);o=mix(vec3(.75,.05,.01),mix(vec3(1.5,.42,.03),vec3(2.3,1.35,.35),smoothstep(.7,1.35,q)),smoothstep(.1,.5,q))*m;a=.55*smoothstep(-.28,.02,q)*(1.-m);
-#elif ST==5
-float s=smoothstep(0.,.35,A),w=.03*s+.004;o=(vec3(1.5,2.3,3.)+W*.4)*s*(ln(y,.95,w)+ln(y,.77,w)+ln(y,.59,w)+ln(y,.41,w))+vec3(1.8,2.6,3.2)*step(.955,h1(floor(vec2(L*8.,y*13.))+floor(t*12.)))*s;
-#elif ST==6
-float k=floor(t*22.),z=.72+.36*(ns(vec2(L*2.6,k))-.5)+.12*(ns(vec2(L*9.,k+7.))-.5),z2=.86+.3*(ns(vec2(L*3.1,k+31.))-.5),s=smoothstep(0.,.2,A);o=(W+K)*s*(ln(y,z,.02)+ln(y,z2,.014))+K*s*(ln(y,z,.09)*.5+ln(y,.97,.02));
-#elif ST==7
-float r=ln(fract(L*.9+.2)-.5,0.,.16),s=smoothstep(-.1,.5,A);o=vec3(1.9,1.5,.7)*s*(.25*smoothstep(.2,.9,y)+.8*r*smoothstep(.3,1.,y));a=.5*s*smoothstep(.35,.8,y)*ns(vec2(L*2.,y*5.));o+=vec3(.42,.34,.22)*a;
-#elif ST==8
-float n=ns(vec2(L*2.2-t*4.,y*6.)),s=smoothstep(0.,.25,A+(n-.5)*.35),f=smoothstep(.5,.62,n+(y-.86)*2.6),cu=ln(ns(vec2(L*1.5+t*2.,y*3.)),.5,.035);a=.5*s*smoothstep(.2,.5,y);o=vec3(.02,.34,.42)*a*2.+vec3(.5,1.7,1.7)*cu*s*y+vec3(2.1,2.5,2.6)*f*s*smoothstep(.45,.8,y);
-#elif ST==9
-float s=smoothstep(0.,.12,A+.25);vec2 g=vec2(L*2.4,y*5.),i=floor(g),f=fract(g)-.5;float r=h1(i),pt=1.-smoothstep(.2,.26,length(f*vec2(1.,1.9)+.12*sin(r*9.)));o=W*1.4*ln(y,.965,.012)*s+vec3(3.,.35,.75)*(ln(y,.95,.05)*s*.8+smoothstep(.55,1.,y)*.22*smoothstep(0.,.5,A))+vec3(2.6,1.1,1.5)*pt*step(.72,r)*smoothstep(.0,.15,A+.12)*step(.3,y);
-#elif ST==10
-float q=fract(L*1.5+y*1.1),b=smoothstep(0.,.12,q)*smoothstep(1.,.55,q),ed=.55+.42*sin(q*3.14),m=b*(1.-smoothstep(ed-.03,ed,y))*smoothstep(.18,.4,y)*smoothstep(0.,.25,A);o=mix(vec3(2.8,.28,.06),vec3(3.6,2.1,.5),smoothstep(ed-.3,ed,y))*m+W*ln(q,.4,.05)*m*.6+vec3(3.,1.1,.2)*ln(y,.97,.015)*smoothstep(0.,.3,A);
-#else
-vec2 g=vec2(L*2.,y*5.),f=fract(g)-.5;float s=smoothstep(0.,.3,A),d=length(f*vec2(1.,1.)),row=floor(g.y);o=(W*.8*(1.-smoothstep(.2,.27,d))+K*ln(d,.34,.06))*step(4.,row)*s+K*1.2*s*(ln(y,.76,.012)+ln(y,.58,.01)+ln(y,.985,.012))+K*.22*s*step(.58,y);
-#endif`;
-/* 雙層刀光: from the outside in - an edge of cold steel and ink, a white-hot line right behind it, then the machine's own stuff in its full colour.
-   sp: how fast the edge is going this moment (width and light follow it), hv: a heavy blow. The end is combed out into threads, each cut off clean at a length of its own */
-const RIB = `#define SHP 0.
-varying vec2 v;uniform float age,t,sp,hv;uniform vec3 c;${NOISE}
-float ln(float x,float at,float w){float d=(x-at)/w;return exp(-d*d);}
-void main(){float u=v.x,wd=clamp(mix(.34,.86,sp)+.14*hv,.2,1.),y=(v.y-(1.-wd))/wd;if(y<0.)discard;
-float th=floor(y*mix(20.,30.,hv)),own=.5+.5*h1(vec2(th,3.)),left=own*(1.06-age*1.2)-u-.18*(1.-y),px=fwidth(left)*1.4+.004,cut=smoothstep(0.,px,left);if(cut<.01)discard;
-float A=1.-u-age*1.25,L=v.x*9.,a=0.;vec3 o=vec3(0.),W=vec3(3.2,3.,2.7),K=c*2.6;
-{
-${STUFF}
-}
- float pw=fwidth(y),lay=smoothstep(.06,.55,y),pow1=mix(.5,.95,sp)*(1.+.2*hv),thin=mix(1.,.45,smoothstep(.15,.9,u));
- o=min(o,vec3(2.6))*lay*.42+c*c*(.35+1.5*y*y)*lay*(1.-.5*u);a=max(a*lay,(.4+.3*y)*lay);/* the colour is a body, not a haze */
- float w0=.875-.075*thin*(.5+.5*sp),hot=smoothstep(w0-pw-.02,w0+.02,y)*(1.-smoothstep(.875,.875+pw,y));o=mix(o,vec3(5.6,5.3,4.7),hot);a=mix(a,1.,hot);
- float ink=smoothstep(.875,.875+pw,y),steel=smoothstep(.972-pw,.972,y);o=mix(o,vec3(.008,.009,.014),ink);o=mix(o,vec3(.62,.74,.9)+c*.25,steel*.8);a=mix(a,.94,ink);
-float nr=smoothstep(14.,60.,1./gl_FragCoord.w);gl_FragColor=vec4(o*pow1,a)*cut*nr;}`; // never a pane of light in front of the lens
+/* 刀光：眼睛留住的一瞬殘影，不是一條緞帶。只有刃口最外緣是亮的，往內是拉長的磨痕，十分之一秒就散掉，不擋住機甲。
+   sp: how fast the edge is going this moment; hv: a heavy blow, wider and hot enough to glow */
+const RIB = `varying vec2 v;uniform float age,t,sp,hv;uniform vec3 c;${NOISE}
+void main(){float u=v.x,y=v.y,live=clamp(1.-u*1.15-age,0.,1.);if(live<=0.)discard;float w=mix(.62,.34,sp)-.14*hv;
+ float grain=.35+.65*ns(vec2(y*70.,u*2.)),fine=.6+.4*ns(vec2(y*190.,u*3.+7.)),body=smoothstep(w,1.,y);body*=body*grain*fine;
+ float edge=exp(-pow((1.-y)*26.,1.4)),k=live*live*(.35+.65*sp);vec3 steel=mix(vec3(.75,.82,.95),c,.45),heat=mix(steel,mix(vec3(1.,.5,.16),c,.3),hv);
+ vec3 o=steel*body*.34+mix(heat,vec3(1.),.45*live)*edge*(1.1+1.6*hv);float nr=smoothstep(14.,60.,1./gl_FragCoord.w);gl_FragColor=vec4(o*k,body*.16*k)*nr;}`;
 const ta = V(), tb = V(), tc = V(), td = V(), te = V(), tf = V(), ax = V();
 /** from one arm's length to another round the joint: the turn and the reach each go evenly */
 const swingAt = (p, q, k, o) => { const l = p.length(), m = q.length(), g = p.angleTo(q); ax.crossVectors(p, q); if (ax.lengthSq() < 1e-4 || g > 3) return o.copy(p).lerp(q, k); return o.copy(p).applyAxisAngle(ax.normalize(), g * k).multiplyScalar((l + (m - l) * k) / (l || 1)); };
 /** 刀光: at this speed of the edge (metres a second) the arc is at its widest and brightest */
-export const TRAIL = { fast: 900 };
+export const TRAIL = { fast: 900, fade: .09 };
 export class Trail {
   constructor(c, n = 18, name = 'sun') {
     this.n = n; this.on = false; this.age = 1; this.h = Array.from({ length: n + 1 }, () => [V(), V()]); this.L = 0; this.S = 3; const R = this.R = (n - 1) * this.S + 1, g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(R * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(R * 4), 2).setUsage(THREE.DynamicDrawUsage));
     const ix = []; for (let i = 0; i < R - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
-    const m = this.mat = new THREE.ShaderMaterial({ defines: { ST: STYLE[name] ?? 0 }, transparent: true, depthWrite: false, side: 2, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { age: { value: 1 }, sp: { value: 0 }, hv: { value: 0 }, t: U.uT, c: { value: V(c[0], c[1], c[2]).divideScalar(Math.max(c[0], c[1], c[2], .01)) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: RIB });
+    const m = this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { age: { value: 1 }, sp: { value: 0 }, hv: { value: 0 }, t: U.uT, c: { value: V(c[0], c[1], c[2]).divideScalar(Math.max(c[0], c[1], c[2], .01)) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: RIB });
     this.m = new THREE.Mesh(g, m); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 5; scene.add(this.m);
   }
   /** while the edge cuts, its path is laid down; afterwards the path stays where it was drawn and is eaten from the tail. A frozen moment changes nothing */
@@ -161,7 +134,7 @@ export class Trail {
   push(a, b) { const H = this.h, N = this.n, z = H[N]; for (let i = N; i > 0; i--) H[i] = H[i - 1]; H[0] = z; z[0].copy(a); z[1].copy(b); this.L = Math.min(N, this.L + 1); }
   lay(a, b, on, dt) {
     if (!(dt > 0)) return; const H = this.h, N = this.n;
-    if (on) { if (!this.on) this.L = 0; this.age = 0; this.push(a, b); } else if (this.age < 1) this.age += dt / .26;
+    if (on) { if (!this.on) this.L = 0; this.age = 0; this.push(a, b); } else if (this.age < 1) this.age += dt / TRAIL.fade;
     this.on = on; const L = this.L, vis = this.m.visible = L > 1 && this.age < 1; if (!vis) return; this.mat.uniforms.age.value = this.age; if (!on) return;
     /* a smooth curve through the places the edge has been, so that a fast swing is round and not a fan of flat panes */
     const P = this.g.attributes.position.array, T = this.g.attributes.uv.array, S = this.S, R = (L - 1) * S + 1; let o = 0, q = 0;
@@ -188,7 +161,7 @@ export const buzz = ms => { if (inp.touch) try { navigator.vibrate?.(Math.round(
 /** time is only bent briefly and never brought near a stop, except for the blow that ends it */
 export const slowmo = (k, t) => { if (t < 1) { k = Math.min(.8, k + .25); t *= .55; } feel.slow = k; feel.slowT = t; }; export const hitstop = t => feel.stop = Math.max(feel.stop, t);
 export let weather = {}; export const setWeather = w => weather = w; let boltT = 4; const GOLD = [1.5, 1.1, .55];
-export function clearFx() { for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4; p0 = 0; wrap = true; streaks.length = deb.length = 0; solidClear(); }
+export function clearFx() { for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4; p0 = 0; wrap = true; streaks.length = deb.length = 0; solidClear(); burstClear(); }
 export function updateFx(dt, onBolt) {
   const cp = camera.position; nb = 0;
   if (weather.dust) {
@@ -201,7 +174,7 @@ export function updateFx(dt, onBolt) {
   sendPuffs(); mat.uniforms.uL.value.copy(sun.color).multiplyScalar(sun.intensity * .3); mat.uniforms.uA.value.copy(hemi.color).multiplyScalar(hemi.intensity * .55);
   for (let i = streaks.length - 1; i >= 0; i--) { const s = streaks[i]; s.t -= dt; if (s.t <= 0) { spare.push(s); streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; } bc[0] = s.c0; bc[1] = s.c1; bc[2] = s.c2; if (s.fly) { s.v.y -= 95 * dt; const dg = Math.exp(-1.5 * dt); s.v.x *= dg; s.v.z *= dg; s.p.addScaledVector(s.v, dt); if (s.p.y < .6 && s.v.y < 0) { s.p.y = .6; s.v.y *= -.42; s.v.x *= .7; s.v.z *= .7; } /* white while young, then orange, then red */ const y0 = s.t / s.T; if (y0 < .45) { bc[1] *= .45 + y0; bc[2] *= .2 + y0; } bar(s.p, tp.copy(s.p).addScaledVector(s.v, -.042), s.w, bc, 7 * Math.min(1, s.t * 5)); } else bar(s.p, s.e, s.w * s.t / s.T, bc, 8); }
   if (chunks && (deb.length || chunks.count || plates.count)) { let nc = 0, np = 0; for (let i = deb.length - 1; i >= 0; i--) { const d = deb[i]; d.t -= dt; if (d.t < 0) { lost.push(d); deb[i] = deb[deb.length - 1]; deb.pop(); continue; } d.v.y -= 88 * dt; d.p.addScaledVector(d.v, dt); const g = phys.ground(d.p.x, d.p.z) + d.s * (d.pl ? .3 : .6); if (d.p.y < g) { d.p.y = g; if (d.v.y < -14 && Math.random() < .5) dust(d.p, d.s * 14, 2, weather.dust || [.6, .5, .4]); d.v.multiplyScalar(.5); d.v.y = Math.abs(d.v.y); if (d.v.y < 3) d.v.y = 0; d.w.multiplyScalar(.5); } const a = d.w.length() * dt; if (a > 1e-4) d.q.premultiply(qa.setFromAxisAngle(tp.copy(d.w).normalize(), a)); } for (let i = 0; i < deb.length; i++) { const d = deb[i]; m4.compose(d.p, d.q, sc.copy(d.k).multiplyScalar(d.s * Math.min(1, d.t * 1.6))); d.pl ? plates.setMatrixAt(np++, m4) : chunks.setMatrixAt(nc++, m4); } chunks.count = nc; plates.count = np; if (nc) chunks.instanceMatrix.needsUpdate = true; if (np) plates.instanceMatrix.needsUpdate = true; }
-  solidStep(dt);
+  solidStep(dt); burstStep(dt);
   for (const l of lights) l.intensity *= Math.exp(-9 * dt); 
 }
 export function flushBars() { if (!nb && !bars.count) return; bars.count = nb; if (!nb) return; bars.instanceMatrix.clearUpdateRanges(); bars.instanceMatrix.addUpdateRange(0, nb * 16); bars.instanceColor.clearUpdateRanges(); bars.instanceColor.addUpdateRange(0, nb * 3); bars.instanceMatrix.needsUpdate = bars.instanceColor.needsUpdate = true; }

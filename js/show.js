@@ -1,13 +1,19 @@
-// The big pictures of a fight: the strokes a skill draws in the air and on the floor. Every one is a solid body standing in the ring (solid.js), filled with the stuff of the machine that uses it.
-// Nothing here ever takes the place of the arena: the last arts are fought in it too, under its own lamps.
-import { scene, warmTarget } from './core.js';
-import { STYLE, STUFF } from './fx.js';
-import { Body, ARC, FLOOR, PILLAR, DASH, BURST } from './solid.js';
-export { ARC, FLOOR, PILLAR, DASH, BURST };
-
-/* how strong each stuff burns: light ones would bleach the picture at this size */
-const GAIN = { sun: .34, bone: 1.1, dragon: .7, king: .8, flame: .62, lion: .5, moth: .7, mount: .85, abyss: .42, sakura: .75, phoenix: .42, asura: .6 };
-export class Sig extends Body { constructor(name, glow) { super(STUFF, STYLE[name] ?? 0, glow, GAIN[name] ?? .7); } }
+// The big pictures of a fight: what a skill does to the floor, the air and the steel around it, and when. All of it is fire, smoke, dust and sparks (burst.js, fx.js), never a drawn shape.
+import { rand, V, scene, warmTarget } from './core.js';
+import { dustRing, hitFire, ring, spark, light, debris } from './fx.js';
+import { card, HOT, POP, DUST, WISP } from './burst.js';
+export const ARC = 0, FLOOR = 1, PILLAR = 2, DASH = 3, BURST = 4;
+/** machines that burn nothing: frost, sea water. The colour of what they throw up instead of fire */
+export const COLD = { lion: [.75, 1, 1.35], abyss: [.5, .9, 1.15] };
+const SOOT = [.34, .31, .29], d = V(), q = V();
+/** sh: which of the five, p middle, w and h half sizes, way +1 or -1 along the fight, name: whose, col: its light, floor: colour of the dust here */
+export function showOf(sh, p, w, h, way, name, col, floor) {
+  const cold = COLD[name], big = Math.min(1.5, w / 110);
+  if (sh === FLOOR) { dustRing(p, w * .8, cold || floor, .9); ring(p, w, .5, cold || col, .9); if (w > 90) debris(p, 8 * big, 44, 9, .25); light(q.copy(p).setY(p.y + 16), cold || [1, .6, .3], 2600 * big, w * 2.2); }
+  else if (sh === PILLAR) { for (let i = 0; i < 3; i++) { q.set(p.x, p.y + h * (.3 + i * .42), p.z); d.set(0, 34 + h * .5, 0); card(q, cold ? DUST : i ? POP : HOT, w * (.62 - i * .1), w * (1.05 - i * .1), .6 + i * .14, { v: d, d: 2.2, c: cold || SOOT, a: cold ? .7 : 1, heat: 1.2 }); } q.set(p.x, p.y + 10, p.z); spark(q, 30 * big, 150, col, d.set(0, 1, 0)); light(q, cold || [1, .5, .18], 5000 * big, 260); }
+  else if (sh === DASH) { for (let i = 0; i < 4; i++) { q.set(p.x + rand(-9, 9), 7, p.z - way * w * (.2 + i * .28)); card(q, DUST, 8, 20 + 7 * i, .7 + i * .08, { v: d.set(0, 7, -way * 34), c: cold || floor, a: .38, d: 2 }); } }
+  else if (sh === BURST) { hitFire(p, d.set(rand(-.2, .2), .5, way), Math.min(1, w / 120), cold); light(p, cold || [1, .55, .22], 4000 * big, 240); }
+}
 /* what every skill draws, and when: [second, shape, ahead, up, half width, half height, life, roll, at: 0 oneself 1 the other one, strength]
    The shapes follow what the body does: a turn is a crescent, a stamp opens the floor, something that rises is a pillar, a rush leaves a wake */
 export const SHOW = {

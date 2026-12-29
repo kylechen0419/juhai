@@ -15,12 +15,12 @@ const B = ['fire', 'mid', 'hook']; let last = null;
 canvas.addEventListener('mousedown', e => { if (inp.touch) return; if (inp.on && !inp.locked) lock(); press(B[e.button] || 'mid'); last = [e.clientX, e.clientY]; }); addEventListener('mouseup', e => lift(B[e.button] || 'mid'));
 addEventListener('mousemove', e => { if (inp.touch || !inp.on) return; let x = e.movementX || 0, y = e.movementY || 0; if (Math.abs(x) > 300 || Math.abs(y) > 300) return; inp.lx += x; inp.ly += y; });
 // touch: the left part of the picture is a stick, round buttons do the rest
-let stick = null; const REACH = 46;
+let stick = null; const REACH = 52;
 /** 搖桿快推兩下: out 推到幾成算一下, back 回到幾成以下算放開, gap 兩下最多隔幾毫秒 */
 const FLICK = { out: .62, back: .34, gap: 300 }, fl = { s: 0, d: 0, t: -1e9 };
 const flick = (x, y, t) => { if (fl.s) { if (Math.abs(x) < FLICK.back || x * fl.s < 0) fl.s = 0; } if (!fl.s && Math.abs(x) > FLICK.out && Math.abs(x) > Math.abs(y) * 1.2) { const s = Math.sign(x); fl.s = s; if (fl.d === s && t - fl.t < FLICK.gap) { inp.hit.dash = true; if (inp.on) inp.onPress?.('dash'); fl.d = 0; } else { fl.d = s; fl.t = t; } } };
 /** the keys are drawn small so that they hide nothing; the finger may land up to 10 px beside one */
-const near = (root, t) => { let best = null, m = 10; for (const b of root.querySelectorAll('[data-k]')) { const r = b.getBoundingClientRect(), d = Math.hypot(t.clientX - (r.left + r.right) / 2, t.clientY - (r.top + r.bottom) / 2) - r.width / 2; if (d < m && getComputedStyle(b).pointerEvents !== 'none') { m = d; best = b; } } return best; };
+const near = (root, t) => { let best = null, m = 20; for (const b of root.querySelectorAll('[data-k]')) { const r = b.getBoundingClientRect(), d = Math.hypot(t.clientX - (r.left + r.right) / 2, t.clientY - (r.top + r.bottom) / 2) - r.width / 2; if (d < m && getComputedStyle(b).pointerEvents !== 'none') { m = d; best = b; } } return best; };
 export function bindTouch(root, knob) {
   const dot = knob.firstElementChild;
   root.addEventListener('touchstart', e => { for (const t of e.changedTouches) { const b = t.target.closest?.('[data-k]') || near(root, t), q = local(t); if (b) { b._t = t.identifier; b.classList.add('on'); press(b.dataset.k); } else if (q[0] < view.w * .45 && !stick) { stick = { id: t.identifier, x: q[0], y: q[1] }; root.classList.add('stick'); knob.style.cssText = `left:${q[0]}px;top:${q[1]}px;opacity:1`; } } e.preventDefault(); }, { passive: false }); addEventListener('touchstart', e => { if (!e.target.closest?.('button')) inp.hit.tap = true; }, { passive: true });
