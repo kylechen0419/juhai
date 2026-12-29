@@ -1,3 +1,4 @@
+import { TUNE } from './tune.js';
 import { lord, N as LN, AXIS, JOINT } from './stand.js';
 // Rigid-part figures (one skinned mesh) and the titans built on them: planted feet, two-bone legs, key-pose attacks.
 import { THREE, casts, V, scene, paint, protos, clamp, lerp, angDiff, Spring3, Dyn, spring, TAU, noise1, sat, gust, cfg, U } from './core.js';
@@ -171,7 +172,7 @@ export class Titan extends Rig {
   /** how fast a move runs through its own score just now. Yours: a short wind-up, a blow, a breath in which it stays stretched out, and home.
       Theirs: quickly up into the wind-up, held there so that it can be read, then let go all at once; in all it takes as long as it always did */
   rate(m) {
-    const t = m.t; if (m.up) return t < m.ct ? m.up : t < m.m.hit[1] ? m.mid : t < m.m.hit[1] + .08 ? .85 : 1.45;
+    const t = m.t; if (m.rec && t >= m.m.hit[1]) return m.rec; if (m.up) { if (t < m.ct) { /* drawn back, held for a beat, let go */ const a = Math.min(m.m.k[0][0], m.ct * .6), h = a + (m.ct - a) * .3, c = m.ct * TUNE.tempo.shape[t < a ? 0 : t < h ? 1 : 2]; return m.up * (t < a ? a : t < h ? h - a : m.ct - h) / c; } return t < m.m.hit[1] ? m.mid : t < m.m.hit[1] + .08 ? .85 : 1.45; }
     if (m.ct) { const a = Math.min(m.m.k[0][0], m.ct * .6), h = a + (m.ct - a) * .3; return t < a ? a / (m.ct * .36) : t < h ? (h - a) / (m.ct * .42) : t < m.ct ? (m.ct - h) / (m.ct * .22) : 1.1; } return 1;
   }
   /** moved in an instant: the feet are already where they belong, the pose stays */
@@ -261,7 +262,7 @@ export class Titan extends Rig {
     const heel = this.F.heel * (st === 'fight' || QUICK[st] ? 1 : st === 'idle' ? .5 : 0), rise = 12 * Math.sin(heel), base = this.legs[0].h.y, off = B.pelvis.rest.y - base, gy = this.gy = this.gy === undefined || !dt ? this.gd.set(g) : this.gd.to(g, dt); this.p.y = gy + Y; { const o = dt ? this.open.to(!m && st === 'fight' && !air ? this.face * (1 - w * .5) : 0, dt) : this.open.x; this.root.rotation.y = this.yaw + C[27] + o; } const sn = Math.sin(this.yaw), cs = Math.cos(this.yaw); let hy = base - (C[24] + 1.7 + b1 * SPRINGY.deep - 1.7 * (1 - bk)) * this.legK - w * 2.5 + Math.abs(a) * -1.5 * w + br * .16 - Math.abs(sh) * .9 + heel * 5;
     if (!air) for (const l of this.legs) { if (l.up) continue; const qx = l.h.x + C[25], hx = this.p.x + (cs * qx + sn * C[26]) * S, hz = this.p.z + (cs * C[26] - sn * qx) * S, d2 = ((l.p.x - hx) ** 2 + (l.p.z - hz) ** 2) / S / S, R = (l.la + l.lb) * .992; hy = Math.min(hy, (l.p.y - this.p.y) / S + l.ank + rise + Math.sqrt(Math.max(90, R * R - d2))); }
     if (this.hy === undefined || !dt) { this.hy = hy; this.hv = 0; } else { this.hs.x = this.hy; this.hs.v = this.hv; this.hy = spring(this.hs, hy, 15 * this.wm, .62, dt); this.hv = this.hs.v; } this.ln.to((this.legs[0].t < 1 ? -1 : this.legs[1].t < 1 ? 1 : 0) * 2.2 * w, dt);
-    this.shiver = this.frozen ? this.shiver : this.shiver * Math.exp(-20 * dt); this.flip = -this.flip; { const cq = Math.cos(C[27]), sq = Math.sin(C[27]); v1.set(cq * C[25] - sq * C[26], 0, sq * C[25] + cq * C[26]); } B.pelvis.position.set(v1.x + this.ln.x + sh * 2.1 + (this.frozen ? this.flip * this.shiver * Math.min(1, cfg.shake) : 0), Math.max(9, this.hy) + off, B.pelvis.rest.z + v1.z + b2 * SPRINGY.rock);
+    this.shiver = this.frozen ? this.shiver : this.shiver * Math.exp(-20 * dt); this.flip = -this.flip; this.rattle = this.rattle > .02 ? this.rattle * Math.exp(-dt * (this.frozen ? 0 : 16)) : 0; { const cq = Math.cos(C[27]), sq = Math.sin(C[27]); v1.set(cq * C[25] - sq * C[26], 0, sq * C[25] + cq * C[26]); } B.pelvis.position.set(v1.x + this.ln.x + sh * 2.1 + (this.frozen ? this.flip * this.shiver * .6 : 0) + this.flip * TUNE.look.rattle * (this.rattle || 0), Math.max(9, this.hy) + off, B.pelvis.rest.z + v1.z + b2 * SPRINGY.rock);
     // legs
     this.root.updateMatrixWorld(true); const pq = B.pelvis.quaternion; M3.copy(this.root.matrixWorld).invert();
     for (const l of this.legs) {

@@ -1,4 +1,5 @@
 // Smoke, sparks, tracers, debris, shock rings, blade trails and screen shake.
+import { TUNE } from './tune.js';
 import { THREE, casts, V, U, FOG_PARS, scene, camera, q, dyn, rand, clamp, sun, hemi, cfg, paint, partGeo, protos, flashSky, Spring3, Dyn, TAU, sat } from './core.js';
 import { inp } from './input.js';
 import { phys } from './phys.js';
@@ -174,12 +175,14 @@ export class Trail {
 const lights = [0, 1].map(() => { const l = new THREE.PointLight(0xffffff, 0, 60, 1.6); l.layers.enable(1); scene.add(l); return l; });
 export const light = (p, c, i, r) => { const l = lights[0].intensity < lights[1].intensity ? lights[0] : lights[1]; l.position.copy(p); l.color.setRGB(c[0], c[1], c[2]); l.intensity = i * .42; l.distance = r; };
 // shake + slow motion + weather
-export const feel = { trauma: 0, slow: 1, slowT: 0, stop: 0 };
-export const shake = k => feel.trauma = Math.min(1.3, feel.trauma + k * cfg.shake);
-/** a push on the camera itself, in radians: springs back past centre and settles. Never more than a few degrees however hard the hit */
-const kick = new Spring3(); feel.kick = kick.p; feel.zoom = new Dyn(2.1, .42, 0); feel.squash = 0;
-export const punch = (x, y, z) => { const k = cfg.shake * 21; kick.v.x += x * k; kick.v.y += y * k; kick.v.z += z * k; };
-export const settle = dt => { kick.to(ZERO, 3.3 * TAU, .38, dt); feel.zoom.to(0, dt); feel.zoomK = sat(feel.zoom.x * Math.min(1, cfg.shake), 6); };
+export const feel = { art: false, slow: 1, slowT: 0, stop: 0 };
+/** 畫面震動: one at a time and never on top of another; gone within TUNE.shake.T. Heavy blows, broken moves and arts only */
+const TR = { k: 0, t: 9 };
+export const rumble = k => { const S = TUNE.shake; if (!cfg.shake || TR.t < S.T && k <= TR.k || TR.t >= S.T && TR.t < S.gap) return; TR.k = Math.min(1, k); TR.t = 0; };
+/** the small ones that belong to an art; outside an art the lens stands still */
+export const shake = k => { if (feel.art) rumble(k); };
+/** how far the lens is thrown this frame, in radians */
+export const tremor = dt => { const S = TUNE.shake, q = 1 - TR.t / S.T; TR.t += dt; return q > 0 ? S.amp * TR.k * q * q : 0; };
 /** a tap in the hand, where the device has one (Android; iPhones give web pages none) */
 export const buzz = ms => { if (inp.touch) try { navigator.vibrate?.(Math.round(ms)); } catch {} };
 /** time is only bent briefly and never brought near a stop, except for the blow that ends it */
@@ -199,6 +202,6 @@ export function updateFx(dt, onBolt) {
   for (let i = streaks.length - 1; i >= 0; i--) { const s = streaks[i]; s.t -= dt; if (s.t <= 0) { spare.push(s); streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; } bc[0] = s.c0; bc[1] = s.c1; bc[2] = s.c2; if (s.fly) { s.v.y -= 95 * dt; const dg = Math.exp(-1.5 * dt); s.v.x *= dg; s.v.z *= dg; s.p.addScaledVector(s.v, dt); if (s.p.y < .6 && s.v.y < 0) { s.p.y = .6; s.v.y *= -.42; s.v.x *= .7; s.v.z *= .7; } /* white while young, then orange, then red */ const y0 = s.t / s.T; if (y0 < .45) { bc[1] *= .45 + y0; bc[2] *= .2 + y0; } bar(s.p, tp.copy(s.p).addScaledVector(s.v, -.042), s.w, bc, 7 * Math.min(1, s.t * 5)); } else bar(s.p, s.e, s.w * s.t / s.T, bc, 8); }
   if (chunks && (deb.length || chunks.count || plates.count)) { let nc = 0, np = 0; for (let i = deb.length - 1; i >= 0; i--) { const d = deb[i]; d.t -= dt; if (d.t < 0) { lost.push(d); deb[i] = deb[deb.length - 1]; deb.pop(); continue; } d.v.y -= 88 * dt; d.p.addScaledVector(d.v, dt); const g = phys.ground(d.p.x, d.p.z) + d.s * (d.pl ? .3 : .6); if (d.p.y < g) { d.p.y = g; if (d.v.y < -14 && Math.random() < .5) dust(d.p, d.s * 14, 2, weather.dust || [.6, .5, .4]); d.v.multiplyScalar(.5); d.v.y = Math.abs(d.v.y); if (d.v.y < 3) d.v.y = 0; d.w.multiplyScalar(.5); } const a = d.w.length() * dt; if (a > 1e-4) d.q.premultiply(qa.setFromAxisAngle(tp.copy(d.w).normalize(), a)); } for (let i = 0; i < deb.length; i++) { const d = deb[i]; m4.compose(d.p, d.q, sc.copy(d.k).multiplyScalar(d.s * Math.min(1, d.t * 1.6))); d.pl ? plates.setMatrixAt(np++, m4) : chunks.setMatrixAt(nc++, m4); } chunks.count = nc; plates.count = np; if (nc) chunks.instanceMatrix.needsUpdate = true; if (np) plates.instanceMatrix.needsUpdate = true; }
   solidStep(dt);
-  for (const l of lights) l.intensity *= Math.exp(-9 * dt); feel.trauma = Math.max(0, feel.trauma - dt * 1.5);
+  for (const l of lights) l.intensity *= Math.exp(-9 * dt); 
 }
 export function flushBars() { if (!nb && !bars.count) return; bars.count = nb; if (!nb) return; bars.instanceMatrix.clearUpdateRanges(); bars.instanceMatrix.addUpdateRange(0, nb * 16); bars.instanceColor.clearUpdateRanges(); bars.instanceColor.addUpdateRange(0, nb * 3); bars.instanceMatrix.needsUpdate = bars.instanceColor.needsUpdate = true; }

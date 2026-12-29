@@ -1,0 +1,20 @@
+// The flight recorder: what the graphics side did, and when. Costs a few comparisons a frame; writes only when something happens.
+// Open the page with ?log=1 to read it on the phone; the log of the last visit is kept as well.
+import { renderer, canvas, dyn, camera } from './core.js';
+const KEY = 'juhai.log', MAX = 80, L = [], t0 = performance.now(); let box = null, dirty = 0, prog = 0, slow = 0, slowT = 0, last = '', geo = 0, tex = 0, where = () => '', nan = 0;
+let before = ''; try { before = localStorage.getItem(KEY) || ''; } catch {}
+/** one line: seconds since the page opened, where the game was, what happened */
+export const log = s => { const m = renderer.info.memory; L.push(`${((performance.now() - t0) / 1000).toFixed(2)} [${where()}] ${s} | 檔${dyn.step} 程式${renderer.info.programs?.length || 0} 形${m.geometries} 圖${m.textures}`); if (L.length > MAX) L.shift(); dirty = 1; };
+export const lines = () => L;
+/** called once a picture. raw: seconds since the last one */
+export function watch(raw) {
+  const n = renderer.info.programs?.length || 0; if (n > prog) log(`新編譯 ${n - prog} 個 shader：${renderer.info.programs.slice(prog).map(p => p.name || p.type).join(',')}（這一格 ${raw * 1000 | 0} ms）`); prog = n;
+  if (raw > .1) { if (!slow) slowT = performance.now(); slow++; } else if (slow) { log(`連續 ${slow} 格超過 100 ms，共 ${performance.now() - slowT | 0} ms`); slow = 0; }
+  const bad = !Number.isFinite(camera.matrixWorld.elements[12] + camera.matrixWorld.elements[0] + camera.projectionMatrix.elements[0]); if (bad && !nan) log('鏡頭數值壞掉（NaN）'); nan = bad;
+  if (dirty && raw < .1) { dirty = 0; try { localStorage.setItem(KEY, L.join('\n')); } catch {} if (box) box.firstChild.textContent = L.slice(-14).join('\n'); }
+}
+export function initDiag(f) {
+  where = f; canvas.addEventListener('webglcontextlost', () => log('★ WebGL context 遺失')); canvas.addEventListener('webglcontextrestored', () => log('★ WebGL context 恢復'));
+  log('開始'); if (!/[?&]log=1/.test(location.search)) return;
+  box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99;max-height:46%;overflow:auto;background:#000c;color:#9f9;font:9px/1.35 monospace;pointer-events:none;white-space:pre-wrap;padding:4px'; const p = document.createElement('pre'), b = document.createElement('button'); p.style.cssText = 'margin:0;white-space:pre-wrap'; b.textContent = '複製記錄'; b.style.cssText = 'position:absolute;right:4px;top:4px;pointer-events:auto;font-size:12px;padding:6px'; b.onclick = () => navigator.clipboard?.writeText(`上次：\n${before}\n\n這次：\n${L.join('\n')}`); box.append(p, b); document.body.append(box);
+}

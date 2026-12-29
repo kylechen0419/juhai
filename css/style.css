@@ -258,3 +258,11 @@ button.pr{transform:translateY(2px) scale(.96);filter:brightness(1.25)}
 .scr .hz{font:700 14px/1.4 var(--cj)!important;color:#fff!important}
 .page .ko,.page .tg,.page .combo,.page .call{opacity:0!important}.res .hd{letter-spacing:.06em}.res:has(.gr) h2{min-height:0;margin-bottom:22px}
 .hall .pf i,:where(.short) .hall .pf i{inset:-13px 0 0}.hall .pf.hot i{inset:-6px 0 0}
+/* 投技：貼近時出現，對手一直擋時亮起來 */
+.touch.ez .tb[data-k=thr]{opacity:0;pointer-events:none;transform:scale(.5)}.touch.ez .tb[data-k=thr].near{opacity:.55;pointer-events:auto;transform:none}.touch.ez .tb[data-k=thr].near.want{opacity:1;filter:drop-shadow(0 0 8px #ffb52c)}
+.touch.ez .tb[data-k=thr] span{opacity:1!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important;font:400 calc(var(--K)*.38)/1 var(--bl)!important;color:#fff;-webkit-text-stroke:2.5px #1a0800;paint-order:stroke fill;text-shadow:none}.touch.ez .tb[data-k=thr] .ic{opacity:.35}
+/* 手機：角色名與升溫／過熱要一眼看得到；拼刀等短句排在連段數字下面 */
+.nm,:where(.short) .nm,.foe .nm{height:calc(7.6*var(--u));margin-top:calc(.5*var(--u));gap:calc(1.6*var(--u))}.nm b,:where(.short) .nm b{font-size:calc(6.6*var(--u))}.nm .tr{font-size:calc(4.2*var(--u));gap:calc(1.1*var(--u))}.pp.bar{width:calc(11*var(--u));height:calc(2.1*var(--u))}.pp u{width:calc(2*var(--u));height:calc(2.3*var(--u))}
+.ln,:where(.short) .ln,.foe .ln{width:27%}
+.pop{top:calc(var(--it) + 60*var(--u));font-size:calc(5*var(--u))}
+#tc.stick #rest{opacity:0!important;animation:none}

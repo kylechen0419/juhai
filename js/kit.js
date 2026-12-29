@@ -40,7 +40,7 @@ export const KIT = {
     q: { n: '八臂連打', t: '八隻手輪流打，最後一掌推飛', c: 8, i: 'fists' }, f: { n: '切換核心', t: '換下一顆核心。任何時候都能按，還能接招', c: 2.5, i: 'faces' }, r: { n: '六臂擒抱', t: '六隻手一起抓住，轉半圈摔到身後', c: 9, i: 'hands' }, e: { n: '天降鐵掌', t: '十二件兵器落下，最後是一隻從天上來的機械巨掌' } },
 };
 /** the string on a tapped button; the others are <name>H <name>D <name>G <name>Q <name>F <name>R <name>E */
-export const STR = Object.fromEntries(Object.keys(KIT).map(n => [n, Array.from({ length: { bone: 4, dragon: 5, king: 4, flame: 4, lion: 5, moth: 4, mount: 3, sakura: 3, phoenix: 4, asura: 4, abyss: 4, sun: 4 }[n] }, (_, i) => n + (i + 1))]));
+export const STR = Object.fromEntries(Object.keys(KIT).map(n => [n, Array.from({ length: { bone: 4, dragon: 4, king: 4, flame: 4, lion: 4, moth: 4, mount: 3, sakura: 3, phoenix: 4, asura: 4, abyss: 4, sun: 4 }[n] }, (_, i) => n + (i === 3 && (n === 'dragon' || n === 'lion') ? 5 : i + 1))])); /* 最多四段，最後一段是收招 */
 /** how each ends somebody on its knees */
 export const EXEC = { sun: ['impale'], bone: ['bone3', 'boneG', 'boneH'], dragon: ['dragon3', 'dragon4', 'dragon5'], king: ['impale'], flame: ['flame1', 'flame2', 'flame1', 'flame4'], lion: ['lion1', 'lion2', 'lion1', 'lion2', 'lion5'], moth: ['moth1', 'moth2', 'mothH'], mount: ['mount1', 'mountG', 'mount3'], abyss: ['impale'], sakura: ['impale'], phoenix: ['phoenix1', 'phoenix3', 'phoenixH'], asura: ['asuraG', 'asuraQ', 'asuraH'] };
 // how each fights when it is not yours. s its strings: digits the string, H D G Q F R as on the buttons, + quicker, - slower, . a held breath, * waits to see the last one land
@@ -48,10 +48,10 @@ export const EXEC = { sun: ['impale'], bone: ['bone3', 'boneG', 'boneH'], dragon
 export const HABIT = {
   sun: { s: ['12', '1234', '3*R', 'H', '12*F'], r: 1, g: 1, v: 1, far: 'QQRD', near: 'FG', w: [.55, .2], keep: 1 },
   bone: { s: ['1-2-', '3*4', '14-', 'H', '1*R'], r: 1.1, g: .8, v: .2, far: 'QRQ', near: 'FFG', w: [.5, .4], keep: .8 },
-  dragon: { s: ['1+2+3', '1+2+3+4', '12*R', '4*5', '12*F'], r: .85, g: .7, v: 1.6, far: 'QRD', near: 'FR', w: [.5, .25], keep: .95 },
+  dragon: { s: ['1+2+3', '1+2+3+5', '12*R', '4*5', '12*F'], r: .85, g: .7, v: 1.6, far: 'QRD', near: 'FR', w: [.5, .25], keep: .95 },
   king: { s: ['.12', '123', '.H', '4-', '12*F', 'D+'], r: .85, g: 1.2, v: 1.1, far: 'QRFD', near: 'RFG', w: [.6, .3], keep: 1.1 },
   flame: { s: ['12', '123', '1234', '4', 'H'], r: .6, g: 0, v: .15, far: 'QRQD', near: 'FG', w: [.75, .2], keep: .5 },
-  lion: { s: ['1+2+', '1+2+3+', '12345', '12*R', '3*4'], r: .65, g: .3, v: 1.6, far: 'QFDD', near: 'RG', w: [.85, .25], keep: .7 },
+  lion: { s: ['1+2+', '1+2+3+', '1235', '12*R', '3*4'], r: .65, g: .3, v: 1.6, far: 'QFDD', near: 'RG', w: [.85, .25], keep: .7 },
   moth: { s: ['1+2+', '12*3', '3*4', '1*R', 'H'], r: .8, g: .15, v: 2.6, far: 'QFRD', near: 'FRG', w: [.6, .4], keep: 1.25 },
   mount: { s: ['1-', '1-2-', '12-3', '3-', '.H'], r: 1.2, g: 2, v: 0, far: 'QQF', near: 'RG', w: [.6, .3], keep: .9 },
   abyss: { s: ['1-', '12', '1-23', '4', '12*F'], r: 1, g: 1.2, v: .6, far: 'QFQD', near: 'RG', w: [.65, .35], keep: 1.3 },

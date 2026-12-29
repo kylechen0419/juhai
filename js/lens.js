@@ -55,8 +55,8 @@ export const lens = {
     const o = optics, z = 1000 / Math.max(.4, fd.x), k = clamp(fwd.set(0, 0, -1).applyQuaternion(Q0).dot(X.subVectors(f, P0)) * z1 / 1000, .5, 1); this.focus = o.zf = z * k; o.A = ap.to(this.A, dt); o.band = bd.to(this.band, dt); o.edge = ed.to(this.edge, dt);
   },
   /** laid over the shot just before it is drawn, always from the shot itself, so that nothing adds up. Three slow bands, turning far more than travelling, and measured against the angle of view so a long lens does not exaggerate it */
-  hold(d) {
-    camera.position.copy(P0); camera.quaternion.copy(Q0); t += d; { const r = rl.to(this.roll * Math.min(1, cfg.shake + .4), d); if (Math.abs(r) > 1e-4) camera.rotateZ(r); } const k = still * Math.min(1, cfg.shake) * (.4 + .6 * cm.x); if (!k) return; const a = k * this.fov / 54 * .01745;
+  hold(d, quiet) {
+    camera.position.copy(P0); camera.quaternion.copy(Q0); t += d; { const r = rl.to(this.roll * Math.min(1, cfg.shake + .4), d); if (Math.abs(r) > 1e-4) camera.rotateZ(r); } const k = quiet ? 0 : still * Math.min(1, cfg.shake) * (.4 + .6 * cm.x); if (!k) return; const a = k * this.fov / 54 * .01745;
     const tr = Math.min(this.focus, 260) * .0024 * k; X.set(1, 0, 0).applyQuaternion(Q0); Y.set(0, 1, 0).applyQuaternion(Q0); camera.position.addScaledVector(X, tr * w(11, 1, .3, 0)).addScaledVector(Y, tr * (.6 * w(47, 1, .3, 0) + .3 * Math.sin(t * .23 * TAU)));
     camera.rotateY(a * w(83, .17, .075, .02)); camera.rotateX(a * w(131, .14, .065, .022)); camera.rotateZ(a * w(173, .1, .035, 0));
   },

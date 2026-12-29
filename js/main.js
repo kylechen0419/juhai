@@ -2,14 +2,14 @@
 import * as C from './core.js';
 import { V, U, camera, clamp, lerp, smooth, rand, pick, cfg, post } from './core.js';
 import { phys } from './phys.js';
-import * as F from './fx.js';
+import * as F from './fx.js'; import { log, watch, initDiag, lines } from './diag.js';
 import * as A from './audio.js'; import { listen } from './soundscape.js'; import { hypeArena, flashes, arenaStep, AU as AR } from './arena.js';
 import * as W from './world.js';
 import { Titan } from './rig.js';
 import { Duel, LINE as LX } from './duel.js';
 import { KIT, ORDER, voice } from './kit.js'; import { HULL } from './audio.js';
 import { initProps, initWater } from './props.js';
-import { lens } from './lens.js';
+import { TUNE } from './tune.js'; import { lens } from './lens.js';
 import { ui, loading, K, sheet, cut, mt, ic, pic } from './ui.js';
 import { Tutor } from './tutor.js'; import { banner } from './banner.js'; import { wear } from './livery.js';
 import { prime } from './show.js';
@@ -31,7 +31,7 @@ const LINE = {
 };
 const g = window.__game = {
   ui, st: 'load', timers: [], hurtFx: 0, speed: 0, time: 0, save, inp, cfg, seen: new Set(),
-  look(p, at, fov, sx, nx, ny, foc) { lens.aim(p, at, this.cine ? fov : fov + (F.feel.zoomK || 0), sx, nx, ny, foc); },
+  look(p, at, fov, sx, nx, ny, foc) { lens.aim(p, at, this.cine ? fov : fov, sx, nx, ny, foc); },
   later(t, f) { this.timers.push({ t, f }); }, say(k, who) { const l = LINE[k]; if (l) ui.say(who || l[0], l[1]); },
   duelOver, endCine, fight, menu, select, ladder, rush, finale, need: (n, f) => need(n, f), dim: 0, /** the house has seen something: voices, cameras, lamps. k 0..1 */ hype(k) { const D = this.duel; if (!D || this.tutor || this.m?.mode === 'pro') return; A.cheer(k); hypeArena(k, a.addVectors(D.me.p, D.foe.p).multiplyScalar(.5)); }, flash(k) { post.flash.value = k; },
 };
@@ -66,20 +66,22 @@ function mistStep(dt) {
 /** o: mode (pro, ladder, versus, rush, practice), me, foe, bio, lvl, quick (no introductions) */
 function fight(o) { const q = g.menuT; if (q) q.go = 1; /* from the menu the lens walks up to the machine and on, into its first shot */ veil(() => begin(o), [o.me, o.foe], q ? 1.1 : .42); }
 function begin(o) {
-  wipe(); const m = g.m = o; m.t0 = g.time; W.resetWorld(o.bio, 60 + ['dusk', 'snow', 'storm'].indexOf(o.bio), 200, true); g.st = 'play'; if (m.mode !== 'pro') { ui.onSkip = () => g.cine && endCine(); save.last = m.me; store(); } lock();
+  wipe(); settleRung(); const m = g.m = o; m.t0 = g.time; W.resetWorld(o.bio, 60 + ['dusk', 'snow', 'storm'].indexOf(o.bio), 200, true); g.st = 'play'; if (m.mode !== 'pro') { ui.onSkip = () => g.cine && endCine(); save.last = m.me; store(); } lock();
   const pr = m.mode === 'practice', r = m.rush, D = g.duel = new Duel(g, m.me, m.foe, o.lvl, { rounds: r || m.mode === 'pro' || pr ? 1 : 2, practice: pr, dummy: 4, data: false, foeHp: r ? lerp(.62, 1.2, r.i / 11) : 1, foeDmg: r ? lerp(1, 1.5, r.i / 11) * r.tk : 1, myHp: r ? r.max : 1, myDmg: r ? r.dmg : 1, cdK: r?.cd });
   if (r) { const f = D.me; for (const p of pairs(r.got)) f.pk[p[0]] = 1; if (f.pk.dawn) r.en = Math.max(r.en, 60); f.hp = Math.max(f.max * .08, f.max * r.hp); f.en = r.en; f.enK = r.eg; f.dcK = r.dc; f.lsK = r.ls; f.regen = r.re; f.kit = { ...f.kit, sg: (f.kit.sg || 1) * r.sg, par: f.kit.par === 0 ? 0 : (f.kit.par ?? .3) + r.par }; } if (m.mode === 'pro') { D.foe.max = D.foe.hp = 2500; D.clock = 99; }
   D.place(LX, 66, LX, -44); ui.mode('titan', D.me.kit); ui.obj('', m.mode === 'ladder' ? `征戰　第 ${m.i + 1}／11 戰` : r ? `連戰　第 ${r.i + 1}／12 場` : ''); A.music.mode = 'duel'; A.music.heat = .5;
   /* the card first: the picture behind it is already standing */ if (!o.quick && !pr && m.mode !== 'pro' && !g.manual) { g.hold = 0; ui.versus({ me: m.me, foe: m.foe, mine: LINE['f_' + m.me][1], his: LINE['f_' + m.foe][1], tag: m.foe === 'king' ? 'BOSS // 冠軍' : m.mode === 'versus' ? 'P2 // 對手' : 'BOSS // 守擂者', en: m.mode === 'ladder' ? m.i === 10 ? 'TITLE MATCH' : 'MAIN EVENT' : r ? 'SURVIVAL' : 'EXHIBITION', zh: m.mode === 'ladder' ? `征戰第 ${m.i + 1} 戰　${BIO.find(b => b[0] === o.bio)?.[1] || ''}` : r ? `連戰第 ${r.i + 1} 場` : BIO.find(b => b[0] === o.bio)?.[1] || '對戰' }, () => { g.hold = 1; if (g.cine) { g.cine.t = 0; g.cine.born = g.time; inp.hit = {}; } }); }
-  const M = D.me.T, O = D.foe.T, quick = o.quick || pr; let land = quick; if (!quick) { O.stance = 'kneel'; O.y = 700; } C.warm(); prime(); const touch = () => { if (!land) { land = true; O.y = 0; D.quake(O.p.clone().setY(2), 100, D.foe, 0); F.shake(1.2); } };
+  const M = D.me.T, O = D.foe.T, quick = o.quick || pr; let land = quick; if (!quick) { O.stance = 'kneel'; O.y = 700; } C.warm(); prime(); const touch = () => { if (!land) { land = true; O.y = 0; D.quake(O.p.clone().setY(2), 100, D.foe, 0); F.rumble(1); } };
   cine([[2.7, t => { const p = M.at('head', R3(0, 4, 0), R3(0, 0, 0)), k = M.hipY / 63; shot(mixV(R3(p.x + 36 * k, p.y - 36, p.z - 78 * k), R3(p.x + 8 * k, p.y - 14, p.z - 70 * k), t), p, 46, .3, .27, .0125); }, () => { play('boot'); M.act('roar', 1); play('roar', M.p, voice(m.me)); ui.title(m.mode === 'pro' ? '這是你的巨骸' : KIT[m.me].sub, KIT[m.me].n); }],
     [2.2, t => { const h = Math.max(0, 1 - t * 1.35); if (!land) O.y = 700 * h * h; if (h <= 0) touch(); shot(R3(M.p.x + 48, 12, 30), R3(O.p.x, O.p.y + O.y + 45, O.p.z), 62, -.16, 0, .007); }, () => { /* the lens comes to stand where your own machine does */ g.later(.7, () => g.cine && M.show(false)); ui.title(); g.say(m.mode === 'pro' ? 'pro' : 'f_' + m.foe); }],
     [2.4, t => { touch(); O.stance = 'fight'; const p = O.at('head', R3(0, 2, 0), R3(0, 0, 0)); shot(mixV(R3(p.x + 48, p.y - 50, p.z + 84), R3(p.x + 22, p.y - 22, p.z + 72), t), p, 46, .3, .27, .0125); }, () => { M.show(false); ui.title(m.mode === 'pro' ? '這是你的對手' : KIT[m.foe].sub, KIT[m.foe].n); O.act('roar', 1); play('roar', O.p, voice(m.foe)); if (quick) g.say('f_' + m.foe); }]].slice(quick ? 2 : 0),
-    () => { M.show(true); touch(); O.y = 0; O.stance = M.stance = 'fight'; M.move = O.move = null; D.camera(0, true, 1.05); g.duelT = g.time; A.music.heat = .8; if (m.mode === 'pro') { D.state = 'fight'; g.tutor = new Tutor(g, D); } else if (pr || r) { D.state = 'fight'; ui.ko(pr ? '練習開始' : '開戰', 900, pr ? 'TRAINING' : 'FIGHT'); play('ringbell', M.p, 1); g.hype(.5); if (r?.news) { const s = r.news; r.news = ''; setTimeout(() => g.duel === D && ui.pop(`湊齊「${s}」`, '#ffd98a'), 1000); } } else round(1); });
+    () => { M.show(true); touch(); O.y = 0; O.stance = M.stance = 'fight'; M.move = O.move = null; D.camera(0, true, 1.05); g.duelT = g.time; A.music.heat = .8; if (m.mode === 'pro') { D.state = 'fight'; g.tutor = new Tutor(g, D); } else if (pr || r) { D.state = 'ready'; open(D, pr ? '練習開始' : '開戰', pr ? 'TRAINING' : 'FIGHT'); if (r?.news) { const s = r.news; r.news = ''; setTimeout(() => g.duel === D && ui.pop(`湊齊「${s}」`, '#ffd98a'), 1000); } } else round(1); });
 }
+/** 「開戰」: the card first; only when it has left the picture may anybody move */
+function open(D, s, sub) { ui.ko(s, TUNE.start.card * 1000, sub); play('ringbell', D.me.p, 1); g.hype(.6); g.later(TUNE.start.card + TUNE.start.gap, () => { if (g.duel !== D || D.state === 'over') return; inp.hit = {}; D.state = 'fight'; }); }
 /** the call before each round: nobody moves until it is over */
-function round(n) { const D = g.duel; if (n > 1) return veil(() => { if (g.duel === D) { g.vic = null; F.feel.slowT = 0; D.again(n); call(n); } }); call(n); }
-function call(n) { const D = g.duel, last = D.wins[0] + D.wins[1] === 2; D.state = 'ready'; ui.title(); g.dim = 0; g.final = last; A.music.heat = last ? .95 : .7; ui.round?.(n, last); ui.ko(last ? '最終回合' : `第${NTH[n - 1]}回合`, 1150, last ? 'FINAL ROUND' : 'ROUND ' + n); play('bell', D.me.p, 82, 1.2); A.cheer(.4); g.later(1.15, () => { if (g.duel !== D) return; D.state = 'fight'; ui.ko('開戰', 900, 'FIGHT'); play('ringbell', D.me.p, 1); g.hype(.62); F.shake(.15); }); }
+function round(n) { const D = g.duel; if (n > 1) return veil(() => { if (g.duel === D) { g.vic = null; F.feel.slowT = 0; settleRung(); D.again(n); call(n); } }); call(n); }
+function call(n) { const D = g.duel, last = D.wins[0] + D.wins[1] === 2; D.state = 'ready'; ui.title(); g.dim = 0; g.final = last; A.music.heat = last ? .95 : .7; ui.round?.(n, last); ui.ko(last ? '最終回合' : `第${NTH[n - 1]}回合`, 1150, last ? 'FINAL ROUND' : 'ROUND ' + n); play('bell', D.me.p, 82, 1.2); A.cheer(.4); g.later(1.15, () => { if (g.duel !== D) return; open(D, '開戰', 'FIGHT'); }); }
 function duelOver(win, loser, winner) {
   const D = g.duel, m = g.m, done = D.wins[win ? 0 : 1] >= D.need; const tm = D.clock <= 0; koShot(D, loser, winner, tm); ui.combo(0); ui.warn(); ui.tip(''); /* the word waits until the light has gone */ g.later(tm ? 0 : .03, () => ui.ko(tm ? '時間到' : 'K.O.', 1500, tm ? 'TIME UP' : '擊破', 1)); loser.hs = winner.hs = .34; const pf = winner.hp >= winner.max * .995 && D.clock > 0; if (pf) g.later(.95, () => { if (g.duel !== D) return; ui.ko('完勝', 1900, 'PERFECT', 2); play('win'); g.hype(1); g.vic = heroShot(winner); winner.T.move = null; winner.T.act('roar', 1); play('roar', winner.p, voice(winner.name)); ui.title(winner.kit.sub, winner.kit.n); }); A.music.heat = .2;
   if (!pf && !tm) g.later(KOS.hero, () => { if (g.duel !== D) return; g.vic = heroShot(winner); winner.T.move = null; winner.T.act('roar', 1.1); play('roar', winner.p, voice(winner.name)); g.hype(.8); ui.title(winner.kit.sub, winner.kit.n); });
@@ -91,14 +93,14 @@ function duelOver(win, loser, winner) {
 }
 /** the blow that ends it: nothing moves for .18 s, the picture goes black and gold, then a sixth of the speed, the lens on the floor, looking up at what is coming apart */
 function koShot(D, loser, winner, tm) {
-  const G = loser.kit.glow, h = loser.T.hipY / 63; F.shake(1.1); F.feel.zoom.v -= 60; A.duckMusic(.45); play('ringbell', loser.p, 3); g.hype(1); g.later(.25, () => g.hype(1)); g.later(.8, () => flashes(24, 1.2)); if (tm) { F.slowmo(.3, .9); play('bell', loser.p, 55, 1.6); return; }
+  const G = loser.kit.glow, h = loser.T.hipY / 63; F.rumble(1); A.duckMusic(.45); play('ringbell', loser.p, 3); g.hype(1); g.later(.25, () => g.hype(1)); g.later(.8, () => flashes(24, 1.2)); if (tm) { F.slowmo(.3, .9); play('bell', loser.p, 55, 1.6); return; }
   F.hitstop(KOS.still); F.slowmo(KOS.slow, KOS.t); post.flash.value = .62; C.impactPost(KO, 1, .5); g.dim = 1; play('clang', loser.p, .7); play('boom', loser.p, .7); play('crash', loser.p, .8); const p = loser.chest(V()), out = V().subVectors(loser.p, winner.p).setY(0).normalize(); /* a cross of white light as tall as the picture, held for as long as nothing moves */ F.star(p, 112, winner.kit.glow, out, .045, 0, 1); F.star(p, 56, [1, .95, .85], UPK, .045, 0, 0); F.light(p, [1, .95, .85], 26000, 480); F.boom(p, 15, G); F.debris(p, 34, 70, 16); F.inkSplash(p, out, 'punish', 1.8); F.weld(p, out, 1.6); for (let i = 0; i < 6; i++) { const an = i / 6 * 6.283 + rand(.5); F.debris(V(loser.p.x + Math.sin(an) * 14, loser.p.y + rand(30, 80) * h, loser.p.z + Math.cos(an) * 14), 5, 80, 11, .9); }
   for (let i = 0; i < 5; i++) g.later(.05 + i * .06, () => { F.boom(loser.chest(V()).add(V(rand(-16, 16), rand(-22, 20), rand(-9, 9))), rand(9, 17), G); play('boom', loser.p, .9 + i * .08); });
   /* on the floor at its feet, and round it for as long as it falls: first the side it was struck from, then its face, then the dust it goes down in */
   const sd = out.z < 0 ? -1 : 1, t0 = g.time, c = V(), at = V(), ph = Math.atan2(out.x, out.z); let dusted = 0; g.vic = () => {
     const t = g.time - t0, e = 1 - Math.exp(-t * 2.4), y = ph + sd * (1.62 - .85 * e), r = (124 - 20 * e) * h; c.set(loser.p.x + Math.sin(y) * r, Math.max(phys.ground(loser.p.x, loser.p.z), 0) + 9 + 4 * e, loser.p.z + Math.cos(y) * r); if (c.x < LX + 34) c.x = LX + 34 + (LX + 34 - c.x) * .5; lens.orbit(c, loser.p); lens.calm = 0; lens.roll = (.11 - .07 * e) * sd; lens.open(.0095, 40, .005); at.set(loser.p.x, loser.p.y + loser.T.y * .8 + (62 - 18 * e) * h, loser.p.z); lens.aim(c, at, 58 - 7 * e, 0, 0, .02); g.speed = .16; g.dim = 1;
     if (Math.random() < .3) { loser.chest(at); at.x += rand(-16, 16); at.y += rand(-34, 22); F.arc(at, c.copy(at).add(R3(rand(-22, 22), rand(-26, 12), rand(-22, 22))), 1.1); }
-    if (!dusted && t > .12 && loser.T.y < 2) { dusted = 1; F.ring(R3(loser.p.x, 2, loser.p.z), 96, .8, [1, .8, .55], 3); F.dust(loser.p, 40, 22, C.biome.dust, .28); F.debris(loser.p, 16, 60, 14, .7); F.shake(.7); play('stomp', loser.p, .7, 1); }
+    if (!dusted && t > .12 && loser.T.y < 2) { dusted = 1; F.ring(R3(loser.p.x, 2, loser.p.z), 96, .8, [1, .8, .55], 3); F.dust(loser.p, 40, 22, C.biome.dust, .28); F.debris(loser.p, 16, 60, 14, .7); play('stomp', loser.p, .7, 1); }
   };
   lens.cut(1);
 }
@@ -157,7 +159,7 @@ function finale(me, done) {
     cine([[5.2, t => shot(mixV(R3(64, gy + 9, 128), R3(40, gy + 16, 104), t), R3(0, gy + lerp(74, 60, glide(t)), -30), 56, .24, 0, .006), () => g.later(1.2, () => g.say('end0'))],
       [9.6, t => { const y = lerp(-1.75, 1.75, lerp(t, smooth(0, 1, t), .6)); shot(R3(Math.sin(y) * 104, gy + lerp(22, 46, t), -Math.cos(y) * 104), R3(Math.sin(y) * 262, gy + 62, -Math.cos(y) * 262), 60, .2, 0, .005); }, null, 1.8],
       [6, t => { const h = hd(Q), s = 1 - glide(t) * .3; shot(R3(h.x + 34 * s, h.y - 22, h.z + 74 * s), h, 44, -.3, .27, .0125); }, () => { g.say('end1', KIT[lead].n); }, 1.8],
-      [8.2, t => { const k = t * t * (3 - 2 * t); shot(R3(30, gy + 30, 110).lerp(R3(14, gy + 138, 392), k), R3(0, gy + lerp(74, 36, k), -120 * k), lerp(52, 60, k), 0, 0, .0045); }, () => { g.say('end2', KIT[me].n); g.later(2.6, () => { ui.title('十二具　同立', '巨骸'); startle(); for (const T of E.m) T.act('roar', .9); play('roar', Q.p, .7); play('roar', H.p, voice(me)); F.shake(.7); for (const T of E.m) F.dust(T.p, 26, 5, C.biome.dust, .3); }); }]], done);
+      [8.2, t => { const k = t * t * (3 - 2 * t); shot(R3(30, gy + 30, 110).lerp(R3(14, gy + 138, 392), k), R3(0, gy + lerp(74, 36, k), -120 * k), lerp(52, 60, k), 0, 0, .0045); }, () => { g.say('end2', KIT[me].n); g.later(2.6, () => { ui.title('十二具　同立', '巨骸'); startle(); for (const T of E.m) T.act('roar', .9); play('roar', Q.p, .7); play('roar', H.p, voice(me)); F.rumble(.6); for (const T of E.m) F.dust(T.p, 26, 5, C.biome.dust, .3); }); }]], done);
   }, NAMES);
 }
 function endStep(dt) {
@@ -238,7 +240,7 @@ function step(dt) {
 }
 const half = 190; const DM = new C.Dyn(2.2, .9, 0), SP = new C.Dyn(1.5, .8, .5), BX = new C.Dyn(1.1, .82, .3), HT = new C.Dyn(.16, 1, 0);
 function draw(dt) {
-  const s = Math.min(1, F.feel.trauma) ** 2, t = U.uT.value * 31 + performance.now() * .01; lens.hold(dt); if (s > .001) { camera.rotateX(Math.sin(t * 1.7) * s * .028); camera.rotateY(Math.sin(t * 2.3 + 1) * s * .028); camera.rotateZ(Math.sin(t * 1.3 + 2) * s * .035); } { F.settle(dt); const q = F.feel.kick; camera.rotateX(clamp(q.x, -.06, .06)); camera.rotateY(clamp(q.y, -.06, .06)); camera.rotateZ(clamp(q.z, -.07, .07)); camera.updateMatrixWorld(); } camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); listen(g, dt);
+  lens.hold(dt, !!g.duel && !g.cine && !g.vic); /* a fight is watched from a stand, not from the hand */ { const s = F.tremor(dt); if (s > 0) { const t = performance.now() * .001; camera.rotateX(Math.sin(t * 97) * s); camera.rotateY(Math.sin(t * 83 + 1) * s * .7); camera.updateMatrixWorld(); } } camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); listen(g, dt);
   F.air(g.duel ? 190 : 60, C.view.h * 1.4); if (g.duel) { const v = !C.PHONE; g.duel.me.T.near(v); g.duel.foe.T.near(v); } C.sky.position.copy(camera.position); camera.getWorldDirection(a); C.aimSun(b.copy(camera.position).addScaledVector(a, 120).setY(30), half); g.hurtFx = Math.max(0, g.hurtFx - dt * 1.8); post.hurt.value = g.hurtFx * .4; post.speed.value = Math.max(0, SP.to(g.speed || 0, dt)); { const m = clamp(g.fade || 0); post.fade.value = 1 - m * m * (3 - 2 * m); } post.box.value = Math.max(0, BX.to(g.cine ? .1 : 0, dt)); post.flash.value *= Math.exp(-7 * dt); post.expo.value = C.biome.exp; post.uDim.value = clamp(DM.to(g.dim || 0, dt)); { const L = U.uFeet.value; let n = 0; const T1 = g.duel ? g.duel.me.T : g.titan, T2 = g.duel?.foe.T; for (let i = 0; i < 2; i++) { const T = i ? T2 : T1; if (T) for (let j = 0; j < T.legs.length; j++) { const l = T.legs[j]; L[n++].set(l.p.x, l.p.z, 8.5, .62 * clamp(1 - (l.p.y - T.p.y) / 26)); } } while (n < 4) L[n++].w = 0; } F.flushBars(); W.cullWorld(camera, C.sun, half); C.render();
 }
 g.step = step; g.draw = draw; let prev = 0, fps = 60;
@@ -247,26 +249,32 @@ g.step = step; g.draw = draw; let prev = 0, fps = 60;
 let owe = 0; const even = r => { const n = Math.round(r * 60), d = r - n / 60; if (n < 1 || n > 3 || Math.abs(d) > .0045) return r; owe += d; if (Math.abs(owe) > .012) { const k = owe; owe = 0; return n / 60 + k; } return n / 60; };
 /** the fight runs on the clock, not on the picture: a slow frame is made up in several short steps, so a tired phone shows fewer pictures of the same fight and never a slow one */
 function frame(t) {
-  requestAnimationFrame(frame); if (g.manual) return; const raw = (t - prev) / 1000 || .016; prev = t; const all = Math.min(.24, even(raw)), n = Math.ceil(all / .034 - .01) || 1, dt = all / n; pollPad(all); fps = lerp(fps, 1 / Math.max(raw, .001), .03);
-  for (let i = 0; i < n; i++) step(dt); draw(all); g.fps = fps; pace(raw);
+  requestAnimationFrame(frame); const raw = (t - prev) / 1000 || .016; prev = t; if (g.manual || g.lost) return; const all = Math.min(.24, even(raw)), n = Math.ceil(all / .034 - .01) || 1, dt = all / n; pollPad(all); fps = lerp(fps, 1 / Math.max(raw, .001), .03);
+  for (let i = 0; i < n; i++) step(dt); draw(all); g.fps = fps; watch(raw); pace(raw);
 }
 /** keep it smooth. A window of 24 pictures under 50 fps twice in a row, or one under 32: give something up, in this order: shadow detail and contact shade, light shafts and lens, edge samples, sharpness.
-    What a device settles on is remembered, so it starts there next time. A steady 30 that nothing improves is a screen held at 30 (low-power mode): then the good picture comes back */
+    Nothing changes while two are fighting, see wantRung. What a device settles on is remembered, so it starts there next time. A steady 30 that nothing improves is a screen held at 30 (low-power mode): then the good picture comes back */
 const LADDER = C.PHONE ? [[1, .7, .8, 1, 1, 4, 1], [.67, .5, .7, .94, 0, 4, 2], [.67, 0, .5, .84, 0, 2, 2], [.5, 0, .4, .72, 0, 2, 3], [.34, 0, .3, .6, 0, 0, 4]] : [[1, 1, 1, 1, 1, 4, 1], [.5, 1, 1, 1, .75, 4, 1], [.5, .5, .75, 1, .5, 4, 1], [.5, 0, .55, .92, .5, 4, 2], [.5, 0, .45, .82, 0, 2, 2], [.5, 0, .35, .7, 0, 2, 3]];
 let calm = 0, bad = 0, winN = 0, winT = 0, rough = 0, lastRaw = 0, ups = 0, cap = 0, skip = 40; const TK = 'juhai.tier';
-function rung(n, quiet) { const D = C.dyn, k = D.k, aa = D.aa; D.step = n; [D.sh, D.taps, D.part, D.k, D.ao, D.aa, D.mir] = LADDER[n]; if (D.k !== k || D.aa !== aa) C.resize(true); calm = bad = 0; skip = 10; if (!quiet && C.PHONE && n === LADDER.length - 1) C.slow(true); if (!quiet) try { localStorage.setItem(TK, n + ':' + cfg.quality); } catch {} }
-g.rung = rung; { const m = /^(\d):(\d)$/.exec((() => { try { return localStorage.getItem(TK); } catch {} })() || ''); g.tier0 = m && +m[2] === cfg.quality ? Math.min(+m[1], LADDER.length - 1) : 0; }
+function rung(n, quiet) { const D = C.dyn, k = D.k, aa = D.aa; D.step = n; [D.sh, D.taps, D.part, D.k, D.ao, D.aa, D.mir] = LADDER[n]; if (D.k !== k || D.aa !== aa) C.resize(true); log(`畫質切到第 ${n} 檔${D.k !== k || D.aa !== aa ? '，重建 render target' : ''}`); calm = bad = 0; skip = 10; if (!quiet && C.PHONE && n === LADDER.length - 1) C.slow(true); if (!quiet) try { localStorage.setItem(TK, n + ':' + cfg.quality); } catch {} }
+/** a change of quality throws away and rebuilds everything the picture is drawn into, so it waits for a moment when nobody is fighting: the menu, the start of a match, the veil between two rounds */
+let wish = -1; const wantRung = n => { if (!g.duel) return rung(n); if (n !== wish) { wish = n; log(`${g.hz | 0} fps，記下：回合之間再切到第 ${n} 檔`); } };
+const settleRung = () => { if (wish >= 0 && wish !== C.dyn.step) { rung(wish); C.warm(); } wish = -1; calm = bad = 0; }; g.wantRung = wantRung;
+/** the phone took the graphics away (too hot, too little memory). The fight stops until they are back, one step lighter, with what the card itself had painted painted again */
+let lostT = 0, lostBox = null; C.canvas.addEventListener('webglcontextlost', () => { g.lost = true; A.pause(true); lostBox ||= document.createElement('div'); lostBox.className = 'wake ser'; lostBox.textContent = '畫面恢復中'; C.canvas.parentNode.append(lostBox); clearTimeout(lostT); lostT = setTimeout(() => lostBox.textContent = '畫面沒有恢復，請重新整理', 6000); });
+C.canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); C.revive(); rung(Math.min(LADDER.length - 1, Math.max(2, C.dyn.step + 1))); wish = -1; C.warm(); if (g.duel) prime(); lostBox?.remove(); g.lost = false; inp.hit = {}; if (!g.paused) A.pause(false); log('恢復完成，繼續'); });
+g.rung = rung; g.log = lines; initDiag(() => `${g.st || '載入'}${g.duel ? ' ' + g.duel.state + ' R' + g.duel.round : ''}`); { const m = /^(\d):(\d)$/.exec((() => { try { return localStorage.getItem(TK); } catch {} })() || ''); g.tier0 = m && +m[2] === cfg.quality ? Math.min(+m[1], LADDER.length - 1) : 0; }
 function pace(raw) {
   if (g.paused || raw > .6 || document.visibilityState !== 'visible') { skip = 10; return; } if (skip > 0) { skip--; winN = winT = rough = 0; lastRaw = raw; return; }
   winN++; winT += raw; rough += Math.abs(raw - lastRaw); lastRaw = raw; if (winN < 24 && winT < 1.2) return; const f = g.hz = winN / winT, even = rough / winN < .0025, D = C.dyn, last = LADDER.length - 1; winN = winT = rough = 0;
-  if (even && f > 28.8 && f < 31.2 && cap < 9) { if (++cap === 4) { cap = 9; if (D.step > 1) rung(1); return; } } else if (cap < 9) cap = 0; else if (f < 28) cap = 10; if (cap === 9 && even && f > 28.8) return;
-  if (f < 50) { calm = 0; if (++bad >= 2 || f < 32) { if (D.step < last) rung(Math.min(last, D.step + (f < 24 ? 2 : 1))); } } else { bad = 0; if (f > 57 && ++calm > 40 && D.step > 0 && ups < 2) { ups++; rung(D.step - 1); } }
+  if (even && f > 28.8 && f < 31.2 && cap < 9) { if (++cap === 4) { cap = 9; if (D.step > 1) wantRung(1); return; } } else if (cap < 9) cap = 0; else if (f < 28) cap = 10; if (cap === 9 && even && f > 28.8) return;
+  if (f < 50) { calm = 0; if (++bad >= 2 || f < 32) { if (D.step < last) wantRung(Math.min(last, Math.max(wish, D.step + (f < 24 ? 2 : 1)))); } } else { bad = 0; if (f > 57 && ++calm > 40 && D.step > 0 && ups < 2) { if (wish < 0) { ups++; wantRung(D.step - 1); } } }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); }); addEventListener('pointerdown', () => A.initAudio(), { once: true }); addEventListener('keydown', () => A.initAudio(), { once: true });
 
 (async () => {
   try {
     const tk = () => loading.tick(), tex = await C.loadTextures(tk), first = [...new Set([save.last])]; await Promise.all([...first.map(n => C.loadModel(n, KIT[n].glow)), ...['street', 'city', 'vista', 'wall'].map(n => C.loadModel(n))].map(p => p.then(tk))); F.initFx(tex); W.buildWorld(); initProps(); initWater(); rung(g.tier0, true); C.resize(true); stage(save.last, 1); menu(); C.warm();
-    requestAnimationFrame(t => { prev = t; frame(t); loading.done(); g.ready = true; const L = save.lad, q = [...(L ? [L.me, foes(L.me)[L.i], foes(L.me)[L.i + 1]].filter(Boolean) : ['sun', 'flame']), ...(C.PHONE ? [] : NAMES)]; /* a phone keeps only what is needed next in memory */ (async () => { for (const n of q) { await C.loadModel(n, KIT[n].glow).catch(() => {}); await new Promise(r => setTimeout(r, 1200)); } })(); });
+    requestAnimationFrame(t => { prev = t; frame(t); loading.done(); g.ready = true; const L = save.lad, q = [...(L ? [L.me, foes(L.me)[L.i], foes(L.me)[L.i + 1]].filter(Boolean) : ['sun', 'flame']), ...(C.PHONE ? [] : NAMES)]; /* a phone keeps only what is needed next in memory */ (async () => { for (const n of q) { while (g.duel) await new Promise(r => setTimeout(r, 500)); /* never unpack a machine in the middle of a fight */ await C.loadModel(n, KIT[n].glow).catch(() => {}); await new Promise(r => setTimeout(r, 1200)); } })(); });
   } catch (e) { console.error(e); loading.el.insertAdjacentHTML('beforeend', `<p style="max-width:80vw">讀不進來：${String(e.message || e)}<br>這個遊戲需要支援 WebGL 2 的瀏覽器，請用新版 Chrome、Edge 或 Safari 再開一次。</p>`); }
 })();

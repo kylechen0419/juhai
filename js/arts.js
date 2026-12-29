@@ -2,7 +2,7 @@
 import { V, clamp, lerp, rand, TAU, U, angDiff, biome } from './core.js';
 import { phys } from './phys.js';
 import { near, topple, floorAt, IN } from './world.js';
-import { bar, spark, boom, dust, ring, shake, light, puff, ZERO, slowmo, debris, punch, buzz, feel } from './fx.js';
+import { bar, spark, boom, dust, ring, shake, light, puff, ZERO, slowmo, debris, buzz } from './fx.js';
 import { play, HULL } from './audio.js';
 import { prop, along, spin, water } from './props.js';
 const a = V(), b = V(), c = V(), d = V(), e = V(), TG = V(), UP = V(0, 1, 0), gnd = (x, z) => phys.ground(x, z);

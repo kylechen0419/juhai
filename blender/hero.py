@@ -58,7 +58,7 @@ def build(name):
         mk('thigh' + s, (x * 6.5, 0, 58), 'pelvis'); mk('shin' + s, (x * 7.7, -.2, 36), 'thigh' + s); mk('foot' + s, (x * 7.8, 1.2, 8), 'shin' + s)
         mk('uarm' + s, (x * 17, .4, 91), 'torso'); mk('farm' + s, (x * 19.6, .8, 70), 'uarm' + s); mk('hand' + s, (x * 20, 0, 49), 'farm' + s)
     m.worn = 0; king_body(m) if name == 'king' else suit(m, q)
-    m.rescale('head', 1.3 if name == 'king' else q.get('face', 1.14)); m.shift('head', (0, -1, 2.4 if name == 'king' else 0)) if name == 'king' else 0
+    m.rescale('head', 1.46 if name == 'king' else q.get('face', 1.14)); m.shift('head', (0, -1.6, 4.2 if name == 'king' else 0)) if name == 'king' else 0
     for s, x in (('L', 1), ('R', -1)): m.mark('fist' + s, 'hand' + s, (19.1 * x, -.9, 43.4))
     m.W = lambda *p: V3(p); own = snapshot(m); m.alias = {'steel': 'paintS', 'gold': 'paintY', 'dgold': 'paintY', 'crim': 'paintR', 'dred': 'paintR', 'violet': 'paintV', 'orange': 'paintA', 'olive': 'paintL'}; globals()['x_' + name](m, A, B, T); m.alias = {}; marks(m); reshape(m, name, own); return m
 

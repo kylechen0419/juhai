@@ -34,8 +34,8 @@ export const gust = (t, x = 0) => clamp(.45 + .55 * noise1(t * .31 + x * .004) +
 export const angDiff = (a, b) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; };
 
 // ---------- settings kept between visits
-export const cfg = Object.assign({ quality: 1, v: 4, sens: 1, vol: .8, music: .7, shake: .5, flash: matchMedia('(prefers-reduced-motion:reduce)').matches ? .15 : .35, invert: false },
-  (() => { try { const s = JSON.parse(localStorage.getItem('juhai.cfg')) || {}; if (s.v !== 4) { if (s.v !== 2 && s.v !== 3) delete s.quality; if (s.v !== 3) delete s.flash; delete s.shake; delete s.easy; s.v = 4; } return s; } catch { return {}; } })());
+export const cfg = Object.assign({ quality: 1, v: 4, sens: 1, vol: .8, music: .7, shake: 1, flash: matchMedia('(prefers-reduced-motion:reduce)').matches ? .15 : .35, invert: false },
+  (() => { try { const s = JSON.parse(localStorage.getItem('juhai.cfg')) || {}; if (s.v !== 4) { if (s.v !== 2 && s.v !== 3) delete s.quality; if (s.v !== 3) delete s.flash; delete s.shake; delete s.easy; s.v = 4; } if (s.shake !== undefined) s.shake = +s.shake > 0 ? 1 : 0; return s; } catch { return {}; } })());
 export const PHONE = matchMedia('(pointer:coarse)').matches;
 /** the picture is always wide. A phone held upright gets the whole page turned a quarter, so everything measures itself by this and not by the window */
 export const view = { w: 1, h: 1, turn: false }; const LP = [0, 0], FS = () => document.fullscreenElement || document.webkitFullscreenElement;
@@ -117,7 +117,7 @@ const PAINT = {
   glow: M(null, [1, .4, .08], 0, 1, 3.4), fire: M(null, [1, .32, .05], 0, 1, 4), lamp: M(null, [1, .55, .22], 0, 1, 2), visor: M(null, [.15, .8, 1], 0, 1, 4),
   /* painted steel: a smooth coat of its own, worn through to primer and bare metal along the edges. rough = 10 + wear, filled in per vertex */
   paintI: M(null, [.5, .44, .34], 0, 10), paintE: M(null, [.008, .145, .075], .3, 10), paintJ: M(null, [.012, .105, .125], .2, 10), paintU: M(null, [.17, .02, .01], .1, 10), paintV: M(null, [.075, .022, .19], .3, 10), paintM: M(null, [.02, .026, .095], .4, 10), paintC: M(null, [.34, .46, .57], .1, 10), paintF: M(null, [.44, .026, .008], .1, 10), paintP: M(null, [.52, .14, .19], 0, 10), paintH: M(null, [.62, .31, .012], 0, 10), paintZ: M(null, [.42, .44, .48], 1., 10), paintD: M(null, [.34, .185, .06], 1., 10), paintL: M(null, [.045, .052, .062], .2, 10), paintQ: M(null, [.012, .05, .17], .2, 10),
-  paintO: M('metal', [.082, .082, .092], .92, 10), paintX: M('metal', [.42, .018, .016], .86, 10), paintT: M('metal', [1.02, .62, .235], 1, 10), // forged steel, lacquered steel, old gold
+  paintO: M(null, [.026, .027, .034], .86, 10), paintX: M(null, [.27, .006, .008], .84, 10), paintT: M(null, [.60, .31, .075], 1, 10), // forged steel, lacquered steel, old gold
   blade: M('metal', [.17, .27, .42], 1, .8), paintS: M(null, [.30, .33, .39], .55, 10), paintW: M(null, [.43, .435, .44], 0, 10), paintN: M(null, [.010, .016, .034], .3, 10), paintY: M(null, [.60, .33, .095], 1, 10), paintR: M(null, [.30, .010, .010], .1, 10), paintG: M(null, [.021, .026, .034], .3, 10), paintA: M(null, [.62, .115, .006], 0, 10), paintB: M(null, [.27, .25, .215], 0, 10), paintK: M(null, [.012, .012, .013], 0, 10), cast: M('metal', [.5, .51, .53], 1, .85), hosered: M('sand', [.3, .02, .015], 0, .6),
   // race liveries: the same table as LIV in blender/hero.py
   steel: M('metal', [0.86, 0.88, 0.92], 1, 0.9), gunm: M('metal', [0.3, 0.32, 0.36], 1, 0.95), chrome: M('metal', [1.25, 1.27, 1.32], 1, 0.55), frame: M('metal', [0.15, 0.155, 0.17], 1, 1), mirror: M('metal', [0.05, 0.05, 0.06], 1, 0.35),
@@ -338,8 +338,9 @@ export function setBiome(k) {
   key.color.setRGB(...(b.keyC || [1, .95, .86])); U.uFogC.value.copy(b.air); U.uSunC.value.set(b.sc).multiplyScalar(b.si); pFin.uniforms.shT.value.set(...b.sh); pFin.uniforms.hiT.value.set(...b.hi); pFin.uniforms.con.value = b.con; u.uDisc.value = 0; const s = new THREE.Scene(), m = sky.clone(); s.add(m); if (b.lamps) rigEnv(s, b); envRT?.dispose(); envRT = pmrem.fromScene(s, 0, .1, 200); scene.environment = envRT.texture; scene.environmentIntensity = 1.05; u.uDisc.value = 1;
 }
 /** what polished metal sees indoors: a dark hall and a few long soft lamps, warm on one side, cold on the other. Those are the edges the armour is drawn with */
+let lampBox;
 function rigEnv(s, b) {
-  const g = new THREE.BoxGeometry(1, 1, 1), put = (a, y, w, h, c, k) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0] * k, c[1] * k, c[2] * k) })), e = Math.cos(y); m.position.set(Math.sin(a) * e * 60, Math.sin(y) * 60, Math.cos(a) * e * 60); m.scale.set(w, h, .5); m.lookAt(0, 0, 0); s.add(m); }, [A, B] = b.lamps, a0 = Math.atan2(b.sun[0], b.sun[2]);
+  const g = lampBox ||= new THREE.BoxGeometry(1, 1, 1), put = (a, y, w, h, c, k) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(c[0] * k, c[1] * k, c[2] * k) })), e = Math.cos(y); m.position.set(Math.sin(a) * e * 60, Math.sin(y) * 60, Math.cos(a) * e * 60); m.scale.set(w, h, .5); m.lookAt(0, 0, 0); s.add(m); }, [A, B] = b.lamps, a0 = Math.atan2(b.sun[0], b.sun[2]);
   put(a0, .72, 34, 13, A, 13); put(a0 + 2.7, .5, 40, 9, B, 15); put(a0 + 1.5, .28, 8, 34, B, 7); put(a0 - 1.45, .26, 8, 30, A, 7); put(a0 + .8, 1.1, 22, 6, [1, 1, 1], 7); for (let i = 0; i < 8; i++) put(i * .785 + .4, -.02, 34, 2.2, i & 1 ? B : A, 2.2); put(0, -1.5, 90, 90, b.ground, .16);
 }
 export function aimSun(at, half) {
@@ -433,6 +434,8 @@ const sv = V(); let tick = 0, mirrored = false;
 export const warmTarget = () => { resize(); renderer.setRenderTarget(main); renderer.render(scene, camera); renderer.setRenderTarget(null); };
 /** solo: only the bodies are on stage, there is no lake to mirror them */
 export const stage = { solo: false };
+/** after a lost context: what was painted on the card itself (the grain of the steel, the light the metal mirrors) is gone and has to be painted again; the rest three.js sends up by itself */
+export const revive = () => { makeDetail(); setBiome(Object.keys(BIOME).find(k => BIOME[k] === biome)); renderer.shadowMap.needsUpdate = true; resize(true); };
 export const warm = () => { resize(); renderer.setRenderTarget(main); renderer.compile(scene, camera); renderer.setRenderTarget(null); };
 export function render() {
   resize(); renderer.info.reset(); if (cfg.quality === 0 || dyn.step > 0 || PHONE) { renderer.shadowMap.autoUpdate = false; if (++tick & 1) renderer.shadowMap.needsUpdate = true; } else renderer.shadowMap.autoUpdate = true; skyMat.uniforms.uFlash.value *= .9; camera.getWorldDirection(mt); key.target.position.copy(camera.position).add(mt); key.position.copy(camera.position).add(mu.set(-.78, .62, -.62).applyQuaternion(camera.quaternion)); key.updateMatrixWorld(); key.target.updateMatrixWorld(); /* shadows and the reflection take turns: each carries the matrix it was drawn with, so neither slips when the lens moves */ if (renderer.shadowMap.autoUpdate || !(tick & 1) || !mirrored) { mirror(); mirrored = true; } renderer.setRenderTarget(main); renderer.clear(); renderer.render(scene, camera);
