@@ -1,4 +1,4 @@
-Jh: subset of Noto Sans TC Black. Jt: subset of Noto Sans TC Medium. Jn: subset of Barlow Condensed Medium. The words in assets/ui and on the door of the hangar are drawn from the same fonts. All under the SIL Open Font License 1.1.
+Jh: subset of Noto Sans TC Black. Jt: subset of Noto Sans TC Medium. kana.woff2 (joined to Jh and Jt): subset of Noto Sans JP Bold, Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'. Jn: subset of Barlow Condensed Medium. The words in assets/ui and on the door of the hangar are drawn from the same fonts. All under the SIL Open Font License 1.1.
 
 == noto-sans-tc
 Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'

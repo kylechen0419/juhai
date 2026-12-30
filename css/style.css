@@ -3,6 +3,8 @@
    This sheet holds the places and sizes; armor.css, after it, holds the paint. */
 @font-face{font-family:Jh;src:url(../fonts/head.woff2) format('woff2');font-display:swap}
 @font-face{font-family:Jt;src:url(../fonts/sans.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Jh;src:url(../fonts/kana.woff2) format('woff2');font-display:swap;unicode-range:U+30A0-30FF,U+53C2,U+58F1,U+5F10}
+@font-face{font-family:Jt;src:url(../fonts/kana.woff2) format('woff2');font-display:swap;unicode-range:U+30A0-30FF,U+53C2,U+58F1,U+5F10}
 @font-face{font-family:Jn;src:url(../fonts/num.woff2) format('woff2');font-display:swap;unicode-range:U+20-7E,U+221E}
 :root{color-scheme:dark;--bone:#fff;--mut:#c9d2dc;--dim:#8a97a5;--gold:#ffc21a;--ember:#ff5a2a;--ink:#0b131e;--hair:#ffffff38;--hair2:#ffffff14;--me:#ff4a26;--fo:#2f8dff;--pu:#1f6fd6;
  --a:#1f6fd6;--bb:#ffc21a;--dd:#0f1c2d;--ll:#9fc4f0;--kk:#fff;

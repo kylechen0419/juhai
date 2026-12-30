@@ -94,3 +94,34 @@
 .short .tl{display:block;padding:9px 6px 10px}.short .tl .ic,.short .tl b{display:inline-block;vertical-align:middle}.short .tl .ic{width:28px;height:28px;margin-right:8px}.short .tl span{display:block;margin-top:5px}.short .tls{gap:6px}
 /* Safari 橫拿、網址列還在（高 292 左右）：右欄每一段都收緊，出擊按鈕一定完整在畫面內 */
 @media(max-height:340px){.side{gap:2px}.pit h2 .fg{font-size:36px}.pit h2 .mt,.pit h2{line-height:1.05;margin:0}.led{gap:2px;margin-top:2px}.led div{line-height:1}.led i{height:7px}.kt{margin-top:4px}.kt button{gap:3px}.kt .pic,.kt button:before,.kt button:after{width:42px;height:42px}.ds{margin-top:3px!important;line-height:1.35;height:2.7em}.go{min-height:44px}.go b{font-size:25px}.hm .tot{margin-top:2px}.act:has(.sg){grid-template-columns:1.1fr 1fr;align-items:end}.act:has(.sg) .cs{gap:3px}.act .sg button{padding-left:0;padding-right:0;min-width:0;min-height:40px;font-size:12px}.act:has(.sg+.sg){grid-template-columns:1fr}.act:has(.sg+.sg){gap:4px}.act:has(.sg+.sg) .sg button{min-height:30px}.act:has(.sg+.sg) .go{min-height:42px}.side:has(.sg+.sg) .ds{display:none}.hall .hm{gap:0}.hm .ms{gap:7px}}
+.tr.ov{color:#ff8a4a}.tr.ov .pp.bar i{background:#ff6a2a}
+.sb span{white-space:nowrap;letter-spacing:.03em}
+.pop.wk,.pop.wkf{top:23%;font-size:calc(9.5*var(--u));letter-spacing:.1em;padding:.08em .5em;background:linear-gradient(90deg,#0a121ce6,#0a121c00);border-left:5px solid currentColor;transform-origin:0 50%}.pop.wkf{left:auto;right:calc(var(--r)*.8);background:linear-gradient(270deg,#0a121ce6,#0a121c00);border:0;border-right:5px solid currentColor}
+/* ---- everything below is a photograph of a modelled part: blender/badge.py ---- */
+.lb{display:inline-block;height:1.2em;vertical-align:middle;background:url(../assets/ui/words.webp) 0 0/20.48em auto no-repeat;flex:none}.lbs{display:inline-flex;align-items:center;vertical-align:middle;white-space:nowrap;line-height:1}.lbs .gp{width:.12em}.lbs .gp.w{width:.35em}
+.ic3{background:url(../assets/ui/ctl.webp) 0 0/800% 300% no-repeat}
+.ms button:before,.go:before,.bt:before,.mi:before,.pan header .x:before,.ms .hot:before,.bt.hot:before{display:none}
+.ms button:after,.go:after,.bt:after,.mi:after,.pan header .x:after,.ms .hot:after,.bt.hot:after,.mi:first-of-type:after,.his .go:after{inset:0;clip-path:none;background:none;box-sizing:border-box;border:14px solid #0000;border-image:url(../assets/ui/plate.webp) 44 fill/14px/0 stretch}
+.ms .hot:after,.go:after,.bt.hot:after,.mi:first-of-type:after{border-image-source:url(../assets/ui/go.webp)}.his .go:after{border-image-source:url(../assets/ui/gob.webp)}
+.ms button:not(.hot) b{padding-left:.5em;background:linear-gradient(var(--c1),var(--c1)) 0 50%/5px 82% no-repeat}
+.tl,.sk1,.tl:nth-child(4n+1),.tl:nth-child(n+5),.sk1:first-child,.set label,.kv>div,.kv>div+div,.gl>div,.cm,.st3 li,.gift .up{background:none;clip-path:none;box-shadow:none;box-sizing:border-box;border:1px solid #0000;border-image:url(../assets/ui/slab.webp) 44 fill/14px/0 stretch}.st3 li{border-image-source:url(../assets/ui/plate.webp)}
+.sg,.op{background:none;clip-path:none;padding:0}.sg button,.op button{background:none;border:1px solid #0000;border-image:url(../assets/ui/slab.webp) 44 fill/12px/0 stretch}.sg .hot,.op .hot{background:none;box-shadow:none;border-image-source:url(../assets/ui/gob.webp)}
+.kt button:after,.pc:after{background:url(../assets/ui/key_b.webp) center/100% 100% no-repeat!important;clip-path:none;scale:1;inset:0}.kt button:after{inset:0 auto auto 50%}.kt .e:after,.sk1:last-child .pc:after{background-image:url(../assets/ui/key_y.webp)!important}.kt button:before,.pc:before{background:none}.kt .hot:before{background:#ffc21a;scale:1.12}.kt .pic,.kt .hot .pic{scale:.74}.pc .pic{scale:.84}
+.tl .ic{background-color:#0000;padding:0;clip-path:none}
+.pf:before,.pf.won:before{clip-path:none;background:none;box-sizing:border-box;border:8px solid #0000;border-image:url(../assets/ui/plate.webp) 44 fill/9px/0 stretch}.pf i,.pf:after{inset:3px}.pf.hot:before,.pf.won.hot:before{background:none;inset:-3px;border-image-source:url(../assets/ui/go.webp)}.his .pf.hot:before,.his .pf.won.hot:before{border-image-source:url(../assets/ui/gob.webp)}.pf .lbs{font-size:17px}
+.pt{box-shadow:none!important;clip-path:var(--cs)}.pt:after,.foe .pt:after{inset:0;height:auto;background:url(../assets/ui/frame.webp) center/100% 100% no-repeat}.foe .pt:after{scale:-1 1}
+.hp{box-shadow:none!important}.hp:after{content:'';position:absolute;inset:-4px;pointer-events:none;border:5px solid #0000;border-image:url(../assets/ui/bar.webp) 30/5px/0 stretch}
+.clk:before{display:none}.clk:after{left:0;right:0;clip-path:none;background:url(../assets/ui/clk.webp) 50% 100%/100% 100% no-repeat}
+.nm .lbs{font-size:1.12em}
+#rest i{background:url(../assets/ui/knob.webp) center/100% 100% no-repeat;clip-path:none;inset:24%}
+.tb .pl{clip-path:none;background:url(../assets/ui/key_g.webp) center/100% 100% no-repeat}.tb .pl:before,.tb .pl:after{display:none}.tb[data-k=fire] .pl,.tb[data-k=e] .pl{background-image:url(../assets/ui/key_y.webp)}.tb[data-k=hv] .pl{background-image:url(../assets/ui/key_r.webp)}.tb[data-k=sp] .pl,.tb[data-k=hook] .pl{background-image:url(../assets/ui/key_b.webp)}.tb[data-k=thr] .pl{background-image:url(../assets/ui/key_t.webp)}.tb[data-k=di] .pl{background-image:url(../assets/ui/key_o.webp)}.tb .pic{inset:15%}.tb span .lbs{font-size:1.22em}
+.pop .lb{height:1.2em}.pop.wk,.pop.wkf{border-color:currentColor}
+.lb{margin:-.1em 0}.ms button b,.go b,.bt,.mi{line-height:1}
+@media(max-height:340px){.pf .lbs{font-size:15px;margin-left:12px}.ms button,.ms button:not(.hot){padding-top:3px;padding-bottom:3px}}
+@media(max-height:340px){.hm .lg{font-size:29vh!important;margin-bottom:-2px}}
+.vs .w .fg{font-size:clamp(50px,16.5*var(--vh),112px)}
+.tb[data-k=sp] span{bottom:1px}.tb[data-k=sp] span .lbs{font-size:1em}
+.tl .ic.ic3{background:url(../assets/ui/ctl.webp) 0 0/800% 300% no-repeat}
+@media(max-height:380px){.set{gap:5px!important}.set label{line-height:40px;height:42px}.set .op button{min-height:38px}.pan header{margin-bottom:4px}}
+@media(max-height:345px){.hm .lg{font-size:23vh!important;margin-bottom:0}.ms button b{font-size:19px}.ms .hot b{font-size:30px}.ms button small{line-height:1.1}.ms button,.ms button:not(.hot){padding-top:0;padding-bottom:4px;align-content:center}}
+@media(max-height:345px){.ms button,.ms button:not(.hot){padding-bottom:7px}}

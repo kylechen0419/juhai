@@ -90,10 +90,18 @@ export const TUNE = {
     rest: [1.25, .90, .60],     // 一輪攻勢後露出破綻多久
   },
 };
+/** 覺醒：機體特性發動時的一小段時間。t 幾秒, atk 出招速度, run 移動速度, dmg 傷害, word 畫面上的字 */
+export const WAKE = {
+  sun:     { t: 5,  atk: 1.10, run: 1.15, dmg: 1.05, word: '限界解除' },
+  flame:   { t: 99, atk: 1.10, run: 1.18, dmg: 1,    word: '暴走', at: .3 },   // at 血剩幾成時失控，一回合一次，到回合結束
+  lion:    { t: 4,  atk: 1.05, run: 1.12, dmg: 1.05, word: '獸化', rest: 6 },  // rest 結束後幾秒內不會再獸化
+  mount:   { t: 7,  atk: 1.16, run: 1.55, dmg: 1.10, word: '裝甲剝離' },
+  phoenix: { t: 6,  atk: 1.08, run: 1.12, dmg: 1,    word: '再起動' },
+};
 /** 十二台各自的節奏與打擊手感。
  *  beat  普攻每一下到下一下隔幾秒（快慢交錯就是它的節拍；傷害會照平均間隔自動換算，慢的一下就比較痛）
  *  start 按下到打中幾格（60 格 = 1 秒，再加上 tempo.wind）
- *  stop  普攻命中停頓幾秒；heavy 是重擊與技能停頓的倍率；late 命中後先劃過去、過幾秒才停（只有緋櫻）
+ *  stop  普攻命中停頓幾秒；heavy 是重擊與技能停頓的倍率；late 命中後先劃過去、過幾秒才停（只有八重櫻）
  *  push  把人推開幾倍, sink 把人往下砸（公尺/秒）, how 對手怎麼挨：fold 折腰 / twist 擰身 / snap 後仰 / turn 照刀的方向
  *  swing 揮擊聲音高低（小 = 低沉）, hit 命中聲音高低 */
 export const WHO = {
