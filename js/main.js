@@ -3,7 +3,7 @@ import * as C from './core.js';
 import { V, U, camera, clamp, lerp, smooth, rand, pick, cfg, post } from './core.js';
 import { phys } from './phys.js';
 import * as F from './fx.js'; import { log, watch, initDiag, lines } from './diag.js';
-import * as A from './audio.js'; import { listen } from './soundscape.js'; import { hypeArena, flashes, arenaStep, AU as AR } from './arena.js';
+import * as A from './audio.js'; import { listen } from './soundscape.js'; import { hypeArena, flashes, arenaStep, sideArena, AU as AR } from './arena.js';
 import * as W from './world.js';
 import { Titan } from './rig.js';
 import { Duel, LINE as LX } from './duel.js';
@@ -271,7 +271,7 @@ function step(dt) {
   if (g.duel && (g.st === 'play' || g.st === 'result')) duelStep(d);
   if (g.end) endStep(d);
   if (g.menuT && g.titan) menuStep(d, dt);
-  flock(g.end ? g.end.m[5].p : null, d); W.updateWorld(d); F.updateFx(d, () => play('thunder')); arenaStep(dt, d, g.duel ? b.addVectors(g.duel.me.p, g.duel.foe.p).multiplyScalar(.5) : g.titan ? g.titan.p : null, !g.duel); C.impactStep(dt); endFrame();
+  flock(g.end ? g.end.m[5].p : null, d); W.updateWorld(d); F.updateFx(d, () => play('thunder')); arenaStep(dt, d, g.duel ? b.addVectors(g.duel.me.p, g.duel.foe.p).multiplyScalar(.5) : g.titan ? g.titan.p : null, !g.duel); sideArena(g.duel?.me, g.duel?.foe, dt); C.impactStep(dt); endFrame();
 }
 { /* in the menus the machine can be turned by hand: it keeps the speed of the flick and runs down */
   let px = 0, pt = 0; const off = () => { if (g.menuT) { g.menuT.px = null; g.menuT.hov = null; } };

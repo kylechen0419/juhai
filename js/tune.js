@@ -11,8 +11,7 @@ export const TUNE = {
   /** 連戰岔路上的強敵: 血量與傷害幾倍 */
   elite: { hp: 1.25, dmg: 1.15 },
   tempo: {
-    beat: .50,       // 普攻一下到下一下的間隔（0.5 = 每秒 2 下）
-    slow: { mount: 1.3 }, // 特別重的機體：間隔再乘幾倍（負嶽一下抵別人兩下，不能一樣快）
+    beat: .50,       // 普攻間隔的基準；每台自己的節拍在最下面的 WHO
     wind: .12,       // 出手前多加的蓄勢
     shape: [.34, .40, .26], // 蓄勢怎麼分配：拉開、停住、甩出去（加起來是 1）
     speed: 1.12,     // 普攻與重擊整套動作的速度（原本 1.36）
@@ -76,5 +75,26 @@ export const TUNE = {
     rest: [1.25, .90, .60],     // 一輪攻勢後露出破綻多久
   },
 };
+/** 十二台各自的節奏與打擊手感。
+ *  beat  普攻每一下到下一下隔幾秒（快慢交錯就是它的節拍；傷害會照平均間隔自動換算，慢的一下就比較痛）
+ *  start 按下到打中幾格（60 格 = 1 秒，再加上 tempo.wind）
+ *  stop  普攻命中停頓幾秒；heavy 是重擊與技能停頓的倍率；late 命中後先劃過去、過幾秒才停（只有緋櫻）
+ *  push  把人推開幾倍, sink 把人往下砸（公尺/秒）, how 對手怎麼挨：fold 折腰 / twist 擰身 / snap 後仰 / turn 照刀的方向
+ *  swing 揮擊聲音高低（小 = 低沉）, hit 命中聲音高低 */
+export const WHO = {
+  sun:     { beat: [.44, .44, .62],      start: 7,  stop: .067, heavy: 1,   push: 1.5, sink: 0,  how: 'fold',  swing: 1.05, hit: 1.02 },
+  bone:    { beat: [.74, .84],           start: 10, stop: .12,  heavy: 1.2, push: .8,  sink: 26, how: 'fold',  swing: .62,  hit: .8 },
+  dragon:  { beat: [.30, .30, .30, .46], start: 5,  stop: .04,  heavy: .85, push: .6,  sink: 0,  how: 'twist', swing: 1.4,  hit: 1.22 },
+  king:    { beat: [.62, .62, .80],      start: 8,  stop: .10,  heavy: 1.1, push: 1.3, sink: 8,  how: 'turn',  swing: .74,  hit: .9 },
+  flame:   { beat: [.58, .42, .28],      start: 7,  stop: .083, heavy: 1,   push: .7,  sink: 6,  how: 'fold',  swing: .84,  hit: .92 },
+  lion:    { beat: [.24, .24, .24, .42], start: 4,  stop: .034, heavy: .8,  push: .5,  sink: 0,  how: 'twist', swing: 1.5,  hit: 1.28 },
+  moth:    { beat: [.32, .60, .34],      start: 5,  stop: .04,  heavy: .9,  push: .35, sink: -10, how: 'snap', swing: 1.6,  hit: 1.3 },
+  mount:   { beat: [.92, 1.0],           start: 13, stop: .15,  heavy: 1.3, push: 1.1, sink: 40, how: 'fold',  swing: .5,   hit: .7 },
+  abyss:   { beat: [.56, .56, .74],      start: 9,  stop: .075, heavy: 1.05, push: 1.9, sink: 0, how: 'snap',  swing: .8,   hit: .94 },
+  sakura:  { beat: [.36, .90],           start: 7,  stop: .12,  heavy: 1,   push: .4,  sink: 0,  how: 'turn',  swing: 1.75, hit: 1.36, late: .07 },
+  phoenix: { beat: [.22, .60, .22],      start: 4,  stop: .034, heavy: .9,  push: .8,  sink: 0,  how: 'twist', swing: 1.3,  hit: 1.12 },
+  asura:   { beat: [.28, .28, .70],      start: 6,  stop: .05,  heavy: 1.1, push: 1,   sink: 0,  how: 'snap',  swing: .95,  hit: 1 },
+};
+for (const k in WHO) { const b = WHO[k].beat; WHO[k].avg = b.reduce((x, y) => x + y, 0) / b.length; }
 /** 連段第 n 下的受擊硬直 */
 export const stunOf = (base, n) => Math.max(TUNE.stun.min, base * TUNE.stun.decay ** Math.max(0, n - 1));

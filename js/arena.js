@@ -7,13 +7,19 @@ export { G as hall };
 export const RIG = { rest: .13, peak: .42, crowd: 1, n: 8 };
 /** 頂部柔光箱: y 離地幾公尺, k 燈面亮度, pool 中央光池半徑, dark 光池外地板剩幾成亮 */
 export const BOX = { y: 138, k: .16, pool: 118, dark: .3 };
+/** 看台: wash 機甲背後的代表色有多亮, stick 應援燈多亮, many 幾成觀眾拿燈, truss 頭頂鋼架亮度（太亮會搶走機甲） */
+export const STAND = { wash: .1, stick: 1.15, many: .36, truss: .42 };
+/** 每台的代表色：看台、應援燈、出場燈都用它 */
+export const HUE = { sun: [1, .66, .16], bone: [.95, .80, .58], dragon: [.08, 1, .46], king: [1, .05, .07], flame: [1, .30, .03], lion: [.42, .78, 1], moth: [.22, .34, 1], mount: [1, .76, .04], abyss: [.02, .86, .84], sakura: [1, .26, .50], phoenix: [1, .20, .10], asura: [.56, .16, 1] };
+/** 場地的空氣：dusk 地下鐵籠是鏽橘, snow 冠軍巨蛋是亮白藍, storm 暴雨鐵場是青綠, dream 開場夢境是紫 */
+const AIR = { dusk: [.050, .024, .011], snow: [.034, .052, .088], storm: [.008, .040, .044], dream: [.036, .016, .060] };
 const NB = RIG.n, NF = 84, NC = PHONE ? 6 : 8, R0 = 286, Y0 = 194;
 export const AU = {
   uPool: { value: new THREE.Vector4(-75, 0, BOX.pool, 0) },
-  uHype: { value: 0 }, uBeam: { value: 0 }, uClk: { value: 0 }, uRing: { value: 0 }, uSoak: { value: 0 }, uRain: { value: 0 }, uHouse: { value: 0 }, uLampA: { value: V(1, .55, .2) }, uLampB: { value: V(.3, .8, 1) },
+  uHype: { value: 0 }, uBeam: { value: 0 }, uClk: { value: 0 }, uRing: { value: 0 }, uSoak: { value: 0 }, uRain: { value: 0 }, uHouse: { value: 0 }, uAir: { value: V() }, uWho: { value: new THREE.Vector4(-60, 60, 0, 0) }, uWhoA: { value: V(1, .6, .2) }, uWhoB: { value: V(.2, .6, 1) }, uLampA: { value: V(1, .55, .2) }, uLampB: { value: V(.3, .8, 1) },
   uTg: { value: Array.from({ length: NB }, () => new THREE.Vector4(0, 0, 0, 1)) }, uBurn: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, 0, 1, -999)) },
 };
-const HEAD = FOG_PARS.replace('uniform vec3 uFog', 'uniform sampler2D uNoise;uniform float uHype,uClk,uBeam,uHouse;uniform vec3 uLampA,uLampB;uniform vec3 uFog');
+const HEAD = FOG_PARS.replace('uniform vec3 uFog', 'uniform sampler2D uNoise;uniform float uHype,uClk,uBeam,uHouse;uniform vec3 uLampA,uLampB,uAir,uWhoA,uWhoB;uniform vec4 uWho;uniform vec3 uFog');
 // ---------- the bowl: one ring of LED, thirty rows, a second ribbon, thirty more rows, a dark rim
 const ROWS = [[243, 7, 0], [243, 18.5, 0], [243, 18.6, 2], [249, 20, 2], [249, 20.1, 1], [291, 58, 1], [291, 58.1, 0], [291, 67, 0], [291, 67.1, 2], [296, 68, 2], [296, 68.1, 1], [345, 119, 1], [345, 119.1, 2], [345, 128, 2]];
 const lathe = (P, seg) => { // walked by hand, so that every band keeps its own length and its own kind
@@ -21,7 +27,7 @@ const lathe = (P, seg) => { // walked by hand, so that every band keeps its own 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aS', new THREE.Float32BufferAttribute(s, 4)); g.setIndex(ix); return g;
 };
 const VS = 'attribute vec4 aS;varying vec4 vS;varying vec3 vW;void main(){vS=aS;vW=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}';
-const bowlMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...AU }, vertexShader: VS, fragmentShader: HEAD + `varying vec4 vS;
+const bowlMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...AU }, vertexShader: VS, fragmentShader: HEAD + `\n#define WASH ${STAND.wash.toFixed(3)}\n#define STICK ${STAND.stick.toFixed(3)}\n#define MANY ${STAND.many.toFixed(3)}\nvarying vec4 vS;
   float h(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   void main(){float a=vS.x,R=length(vW.xz),sec=a*3.8197;vec3 c;vec3 team=mix(uLampA,uLampB,step(0.,sin(a)));
    vec3 cold=vec3(.62,.74,.9);
@@ -35,13 +41,20 @@ const bowlMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { .
     float fall=exp(-(vW.y-20.)*.026)+.12,mast=.5+.5*cos(a*8.);vec3 k=vec3(.0125,.0138,.017)*(.3+1.*face)*(1.-.6*sit)+cold*lip*mix(.045,.1,near)*fall*(.35+.65*mast);
     k=mix(k,vec3(.014,.015,.018)*(.5+.7*step(.5,f))+vec3(1.,.72,.42)*step(.86,f)*.035*near,ail);k+=team*fall*.006*(1.+1.6*uHype)*face;c=k*uHouse*(1.+.9*uHype);
    }else{float e=smoothstep(.8,.97,vS.y/vS.w),pn=abs(fract(a*19.0986)-.5);c=vec3(.012,.013,.016)*(1.-.6*smoothstep(.46,.49,pn))+cold*e*.028;}
+   /* behind each of the two its own colour lies on the stands, wherever the lens is: the look is followed back to the plane they stand in */
+   {float q=max(cameraPosition.x-vW.x,1.),kk=clamp((cameraPosition.x+75.)/q,0.,1.),zl=mix(cameraPosition.z,vW.z,kk),yl=mix(cameraPosition.y,vW.y,kk);vec2 dA=vec2((zl-uWho.x)/62.,(yl-54.)/66.),dB=vec2((zl-uWho.y)/62.,(yl-54.)/66.);float gA=exp(-dot(dA,dA)),gB=exp(-dot(dB,dB)),mx=smoothstep(-34.,34.,(zl-.5*(uWho.x+uWho.y))*sign(uWho.y-uWho.x));vec3 own=mix(uWhoA,uWhoB,mx);
+    float step1=.55+.9*smoothstep(0.,.9,fract(vS.y/3.1))*step(.5,vS.z)*step(vS.z,1.5)+.45*step(1.5,vS.z);c+=(uWhoA*gA+uWhoB*gB)*WASH*step1*uWho.z*(1.+.8*uHype);
+    if(vS.z>.5&&vS.z<1.5){ /* the lights they hold up: one seat in three, swung in time, every one a small warm point and not a square */
+     float pr=vS.y/6.2,rw=floor(pr),n=a*52.,id=floor(n),hh=h(vec2(id,rw+(vW.y<62.?0.:40.))),on=step(1.-MANY*(1.+.7*uHype),hh),ph=hh*37.,sw=sin(uClk*(2.1+1.6*uHype)+ph*.12+rw*.5)*.22;vec2 f=vec2((fract(n)-.5-(h(vec2(id+3.,rw))-.5)*.45-sw*(.6+fract(pr))),(fract(pr)-.35-.35*h(vec2(id,rw+9.)))*1.2);vec2 px=vec2(fwidth(n),fwidth(pr));float w=max(px.x,px.y),d=length(vec2(f.x*1.25,max(abs(f.y)-.13,0.)));float e=on*(smoothstep(.095+w*.6,.0,d))*min(1.,.32/max(w,.05));float tw=.7+.3*sin(uClk*3.+ph);
+     vec3 sc=mix(own,mix(uWhoB,uWhoA,mx),step(.86,h(vec2(id+7.,rw))));c+=mix(sc,vec3(1.),.12)*e*tw*STICK*uWho.z*(1.+1.3*uHype)*(1.-.55*min(1.,gA+gB))*step(abs(fract(sec)-.5),.455);}
+    c+=uAir*uHouse*(.12+.7*exp(-abs(vW.y-38.)*.024));}
    /* a hall this size is full of air: the further up and back, the more of it lies in front */
    c+=mix(uLampB*.3+cold*.7,uLampA,.22)*(.011+.026*exp(-abs(vW.y-38.)*.026))*uHouse;
    gl_FragColor=vec4(fogged(c,vW),1.);}` });
 // ---------- over it: a cage of steel mesh, or the ribs and panels of a dome
 const roofMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U, ...AU }, vertexShader: VS, fragmentShader: HEAD + `varying vec4 vS;void main(){float a=vS.x,R=length(vW.xz);vec2 g=vec2(a*3.8197,vS.y/40.);vec2 f=abs(fract(g)-.5),w=fwidth(g);
    vec2 rb=1.-smoothstep(vec2(.052),vec2(.052)+w,vec2(.5)-f);float rib=max(rb.x,rb.y),lat=abs(fract(vS.y*.12+(fract(g.x)-.5)*6.)-.5),web=rb.x*smoothstep(.12,.2,lat);vec3 pan=vec3(.0042,.005,.0072)*(.6+.8*texture2D(uNoise,vW.xz*.004).r);
-   vec3 c=mix(pan,vec3(.013,.015,.019)*(.55+.6*web),rib);c+=vec3(.62,.74,.9)*(1.-smoothstep(.0,.01+w.x,abs(vec2(.5)-f).x-.05))*rb.x*.004;c+=vec3(.62,.74,.9)*.004*exp(-(vW.y-120.)*.02);gl_FragColor=vec4(fogged(c,vW),1.);}` });
+   vec3 c=mix(pan,vec3(.013,.015,.019)*(.55+.6*web),rib);c+=vec3(.62,.74,.9)*(1.-smoothstep(.0,.01+w.x,abs(vec2(.5)-f).x-.05))*rb.x*.004;c+=vec3(.62,.74,.9)*.004*exp(-(vW.y-120.)*.02);c+=uAir*uHouse*.17;gl_FragColor=vec4(fogged(c,vW),1.);}` });
 const cageMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, uniforms: { ...U, ...AU }, vertexShader: VS, fragmentShader: HEAD + `varying vec4 vS;void main(){float R=length(vW.xz);vec2 g=vec2(vS.x*R,vS.y)/3.1;vec2 d=vec2(g.x+g.y,g.x-g.y);vec2 w=fwidth(d),f=abs(fract(d)-.5);vec2 l=(1.-smoothstep(vec2(.05),vec2(.05)+w*1.2,f))*min(vec2(1.),.07/w);
    float bar=1.-smoothstep(.012,.012+fwidth(vS.x*5.73),abs(fract(vS.x*5.7296+.5)-.5));float rail=1.-smoothstep(.5,.5+fwidth(vS.y),min(vS.y,abs(vS.y-vS.w)));float k=clamp(max(max(l.x,l.y)*.62,max(bar,rail)),0.,1.);if(k<.01)discard;
    vec3 c=mix(uLampB*.03+vec3(.014),uLampA*.05+vec3(.012),.5+.5*sin(vS.x*2.+.9))*(.55+.8*exp(-vS.y*.03));c*=mix(1.,1.7,max(bar,rail));gl_FragColor=vec4(fogged(c,vW),k);}` });
@@ -74,13 +87,15 @@ export function buildArena(prim) {
   for (let i = 0; i < NB; i++) { const a = (i + .5) / NB * Math.PI * 2, L = []; for (const [da, dr] of [[-.014, -4], [.014, -4], [.014, 4], [-.014, 4]]) { const q = y => cyl(a + da, R0 + 6 + dr, y); L.push(q); bx(q(54), q(Y0 + 14), 1.5); } for (let y = 62, k = 0; y < Y0 + 8; y += 16, k++) for (let j = 0; j < 4; j++) bx(L[j](k & 1 ? y : y + 16), L[(j + 1) % 4](k & 1 ? y + 16 : y), .75); bx(cyl(a, R0 + 4, Y0 + 5), cyl(a, R0 - 4, Y0 + 1), 7); bx(cyl(a - .03, R0, Y0 + 7), cyl(a + .03, R0, Y0 + 7), 2.2); }
   for (let i = 0; i < S; i++) { const a = i / S * Math.PI * 2, b = (i + 1) / S * Math.PI * 2; for (const [r, y] of [[R0 + 2, Y0 + 8], [R0 + 2, Y0 + 15], [R0 + 10, Y0 + 15]]) bx(cyl(a, r, y), cyl(b, r, y), 1.2); bx(cyl(a, R0 + 2, Y0 + 8), cyl(b, R0 + 2, Y0 + 15), .7); bx(cyl(a, R0 + 2, Y0 + 8), cyl(b, R0 + 10, Y0 + 15), .7); }
   { const gird = (a, b, h, w, n) => { const d = b.clone().sub(a), sx = Math.abs(d.x) > Math.abs(d.z) ? 0 : w, sz = sx ? 0 : w, at = (k, s, t) => V(a.x + d.x * k + sx * s, a.y + d.y * k + h * t, a.z + d.z * k + sz * s); for (const s of [-1, 1]) for (const t of [0, 1]) bx(at(0, s, t), at(1, s, t), 1.5); for (let i = 0; i < n; i++) { const o = i & 1; for (const s of [-1, 1]) bx(at(i / n, s, o), at((i + 1) / n, s, 1 - o), .8); bx(at(i / n, -1, 1), at(i / n, 1, 1), .8); } }; for (const x of [-115, -35]) gird(V(x, BOX.y + 9, -262), V(x, BOX.y + 9, 262), 11, 5, 30); for (const z of [-130, 0, 130]) gird(V(-262, BOX.y + 22, z), V(262, BOX.y + 22, z), 12, 5, 30); for (const x of [-115, -35]) for (const z of [-72, -24, 24, 72]) for (const s of [-5, 5]) bx(V(x + s, BOX.y + 1, z), V(x + s, BOX.y + 9, z), .7); }
-  truss = new THREE.InstancedMesh(src.geometry, src.material, P.length); truss.frustumCulled = false; truss.layers.enable(1); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), z = V(0, 0, 1), s = V(), d = V(), c = V(); P.forEach(([a, b, w], i) => { d.subVectors(b, a); const l = d.length(); q.setFromUnitVectors(z, d.divideScalar(l)); truss.setMatrixAt(i, m.compose(c.addVectors(a, b).multiplyScalar(.5), q, s.set(w, w, l))); }); G.add(truss); G.visible = false; scene.add(G);
+  truss = new THREE.InstancedMesh(src.geometry, src.material, P.length); { const dim = new THREE.Color(STAND.truss, STAND.truss, STAND.truss); P.forEach((_, i) => truss.setColorAt(i, dim)); } truss.frustumCulled = false; truss.layers.enable(1); const m = new THREE.Matrix4(), q = new THREE.Quaternion(), z = V(0, 0, 1), s = V(), d = V(), c = V(); P.forEach(([a, b, w], i) => { d.subVectors(b, a); const l = d.length(); q.setFromUnitVectors(z, d.divideScalar(l)); truss.setMatrixAt(i, m.compose(c.addVectors(a, b).multiplyScalar(.5), q, s.set(w, w, l))); }); G.add(truss); G.visible = false; scene.add(G);
 }
 /** which house, and whether anybody is in it. dusk 地下鐵籠, snow 冠軍巨蛋, storm 暴雨鐵場 */
 export function setArena(k, yes) {
-  on = yes; kind = k; G.visible = yes; AU.uRing.value = yes ? 1 : 0; AU.uHouse.value = yes ? RIG.crowd : 0; AU.uSoak.value = yes ? { dusk: .82, dream: .9, snow: .92, storm: 1 }[k] || .8 : 0; AU.uRain.value = yes && k === 'storm' ? 1 : 0; U.uBox.value.w = yes ? EDGE2.box : 0; U.uBox.value.z = BOX.y; AU.uPool.value.w = yes ? 1 : 0; for (const b of AU.uBurn.value) b.w = -999; h = peak = 0; if (!yes) return; const L = biome.lamps; AU.uLampA.value.set(...L[0]); AU.uLampB.value.set(...L[1]); roof.visible = k !== 'storm'; cage.visible = k === 'dusk' || k === 'dream'; rain.visible = k === 'storm';
+  on = yes; kind = k; G.visible = yes; AU.uRing.value = yes ? 1 : 0; AU.uHouse.value = yes ? RIG.crowd : 0; AU.uSoak.value = yes ? { dusk: .82, dream: .9, snow: .92, storm: 1 }[k] || .8 : 0; AU.uRain.value = yes && k === 'storm' ? 1 : 0; U.uBox.value.w = yes ? EDGE2.box : 0; U.uBox.value.z = BOX.y; AU.uPool.value.w = yes ? 1 : 0; for (const b of AU.uBurn.value) b.w = -999; h = peak = 0; if (!yes) return; AU.uAir.value.set(...(AIR[k] || AIR.dusk)); const L = biome.lamps; AU.uLampA.value.set(...L[0]); AU.uLampB.value.set(...L[1]); roof.visible = k !== 'storm'; cage.visible = k === 'dusk' || k === 'dream'; rain.visible = k === 'storm';
   for (let i = 0; i < NB; i++) { const c = L[i & 1], o = i * 8; fA[o + 4] = c[0]; fA[o + 5] = c[1]; fA[o + 6] = c[2]; } fB.clearUpdateRanges(); fB.addUpdateRange(0, fA.length); fB.needsUpdate = true;
 }
+/** the two who fight: the stands behind each take its colour. Called every frame with where they stand; null: nobody */
+export function sideArena(A, B, dt) { const w = AU.uWho.value; if (!A) { w.z = Math.max(0, w.z - dt * 2); return; } if (w.z <= 0) { w.x = A.p.z; w.y = B.p.z; } const e = 1 - Math.exp(-6 * dt); w.x += (A.p.z - w.x) * e; w.y += (B.p.z - w.y) * e; w.z = Math.min(1, w.z + dt * 1.2); AU.uWhoA.value.set(...HUE[A.name]); AU.uWhoB.value.set(...HUE[B.name]); }
 /** the house has seen something. k 0..1; at .55 and over a dozen or two cameras go off, at .9 every lamp turns to the middle. p: where */
 export function hypeArena(k, p) { if (!on) return; h = Math.max(h, k); if (k >= .9) { peak = 1.7; if (p) foc.copy(p); } flashes(k >= .55 ? 9 + 16 * k : k > .28 ? 3 + 6 * k : 0, .12 + .75 * k); }
 /** every lamp on the two of them for t seconds; 0 lets them go again */
