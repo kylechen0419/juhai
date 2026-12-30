@@ -5,6 +5,7 @@ import { inp } from './input.js';
 import { phys } from './phys.js';
 import { prim } from './world.js';
 import { ring, star, NOISE, solidStep, solidClear } from './solid.js';
+import { setGale, galeStep, galeClear, gTex, RAMP, PAL, elem } from './gale.js';
 import { card, setBurst, burstStep, burstClear, HOT, POP, DUST, WISP } from './burst.js';
 // Every particle is written once, when it is born; the vertex shader then works out where it is from its age alone:
 //   x(t) = x0 + v0 (1 - e^-dt) / d      y also falls by g (t - (1 - e^-dt) / d) / d
@@ -51,8 +52,8 @@ export const boom = (p, s, col = [1, .42, .1]) => {
   spark(p, 12 + k * .5, 60 + k * 4, col); light(p, LAMP, 1500 + k * 260, 130 + k * 6); shake(clamp(s * 14 / Math.max(6, camera.position.distanceTo(p)), 0, 1.2));
 }; const SOOTY = [.3, .28, .27], LAMP = [1, .55, .22];
 /** the flash where steel meets steel, k 0..1: a short fireball no larger than a chest, pale dust shaken out of the joints. cold: ice, water, current: no fire, only the breath of it */
-export const hitFire = (p, d, k, cold) => {
-  const z = 9 + 17 * k; tv.copy(d).multiplyScalar(18 + 26 * k); if (!cold) card(p, k > .62 ? HOT : POP, z * .7, z * 1.05, .30 + .26 * k, { v: tv, d: 4, heat: 1.35 }); else card(p, DUST, z * .6, z * 1.35, .5 + .3 * k, { v: tv, d: 4, c: cold, a: .75 });
+export const hitFire = (p, d, k, cold, n = 0) => {
+  const z = 9 + 17 * k; tv.copy(d).multiplyScalar(18 + 26 * k); if (!cold) card(p, k > .62 ? HOT : POP, z * .7, z * 1.05, .30 + .26 * k, { v: tv, d: 4, heat: 1.35, n }); else card(p, DUST, z * .6, z * 1.35, .5 + .3 * k, { v: tv, d: 4, c: cold, a: .75 });
   tv.copy(d).multiplyScalar(30 + 30 * k).setY(9); card(tp.copy(p), DUST, z * .5, z * (1.1 + .5 * k), .55 + .5 * k, { v: tv, d: 3, c: ASHY, a: .16 + .26 * k }); if (k > .5) { tv.set(-d.x * 14, 12, -d.z * 14); card(p, WISP, z * .7, z * 1.8, 1.1, { v: tv, c: ASHY, a: .42, d: 1.4 }); }
 }; const ASHY = [.62, .58, .54];
 /** what the ground gives up: a low rolling cloud round p, r wide */
@@ -98,7 +99,7 @@ const lump = () => { const g = new THREE.IcosahedronGeometry(1, 0), P = g.attrib
 /** a torn plate of armour: a ragged outline, thin, still holding the curve of the limb it came from */
 const plate = () => { const R = [1, .62, .95, .5, .88, .74, 1.05], n = R.length, v = [], uv = [], at = (i, y) => { const t = (i % n) / n * TAU, x = Math.cos(t) * R[i % n], z = Math.sin(t) * R[i % n] * .7; return [x, y + .42 * (1 - x * x) - .1 * z, z]; }, tri = (...q) => { for (const p of q) { v.push(...p); uv.push(p[0] * .5 + .5, p[2] * .5 + .5); } }, T = [0, .47, 0], B = [0, .35, 0]; for (let i = 0; i < n; i++) { const a = at(i, .06), b = at(i + 1, .06), c = at(i, -.06), d = at(i + 1, -.06); tri(T, b, a); tri(B, c, d); tri(a, b, d); tri(a, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g; };
 let chunks, plates, dn = 0; const deb = [], lost = []; const ND = 160;
-export function initFx(tex) { mat.uniforms.puff.value = tex.puff; setBurst(tex.ba, tex.bb); const mk = (g, m, uv) => { const o = new THREE.InstancedMesh(prim(g, m, uv).geometry, paint(), ND); o.count = 0; o.frustumCulled = false; casts(o); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; }; chunks = mk(lump(), 'stone', 1); plates = mk(plate(), 'bronze', .6); }
+export function initFx(tex) { mat.uniforms.puff.value = tex.puff; setBurst(tex.ba, tex.bb); setGale(tex); const mk = (g, m, uv) => { const o = new THREE.InstancedMesh(prim(g, m, uv).geometry, paint(), ND); o.count = 0; o.frustumCulled = false; casts(o); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(o); return o; }; chunks = mk(lump(), 'stone', 1); plates = mk(plate(), 'bronze', .6); }
 /** pl: how much of it is torn armour, the rest is masonry. Many crumbs, few big pieces */
 export const debris = (p, n, sp, size, pl = 0) => { for (let i = 0; i < cnt(n); i++) { r3(sp, tv); tv.y = Math.abs(tv.y) * 1.2; const o = deb.length >= ND ? deb[dn = (dn + 1) % ND] : lost.pop() || { p: V(), v: V(), q: new THREE.Quaternion(), w: V(), k: V() }; o.p.copy(p).add(r3(size * 1.5, tp)); o.v.copy(tv).multiplyScalar(1.25); o.v.y += 14; o.q.random(); o.pl = Math.random() < pl; const q = Math.random(); o.w.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(o.pl ? 9 - 4 * q : 6 - 3 * q); o.s = size * (.05 + .2 * q * q * q) * (o.pl ? 1.35 : 1); o.k.set(rand(.7, 1.3), rand(.6, 1.1), rand(.7, 1.5)); o.t = rand(2.4, 4.4); if (deb.length < ND && !deb.includes(o)) deb.push(o); } };
 // the solid effects (needles, horns of air, shock walls) live in solid.js and are handed on from here
@@ -107,21 +108,22 @@ export { ring, star };
 export const STYLE = { sun: 0, bone: 1, dragon: 2, king: 3, flame: 4, lion: 5, moth: 6, mount: 7, abyss: 8, sakura: 9, phoenix: 10, asura: 11 };
 /* 刀光：眼睛留住的一瞬殘影，不是一條緞帶。只有刃口最外緣是亮的，往內是拉長的磨痕，十分之一秒就散掉，不擋住機甲。
    sp: how fast the edge is going this moment; hv: a heavy blow, wider and hot enough to glow */
-const RIB = `varying vec2 v;uniform float age,t,sp,hv;uniform vec3 c;${NOISE}
-void main(){float u=v.x,y=v.y,live=clamp(1.-u*1.15-age,0.,1.);if(live<=0.)discard;float w=mix(.62,.34,sp)-.14*hv;
- float grain=.35+.65*ns(vec2(y*70.,u*2.)),fine=.6+.4*ns(vec2(y*190.,u*3.+7.)),body=smoothstep(w,1.,y);body*=body*grain*fine;
- float edge=exp(-pow((1.-y)*26.,1.4)),k=live*live*(.35+.65*sp);vec3 steel=mix(vec3(.75,.82,.95),c,.45),heat=mix(steel,mix(vec3(1.,.5,.16),c,.3),hv);
- vec3 o=steel*body*.34+mix(heat,vec3(1.),.45*live)*edge*(1.1+1.6*hv);float nr=smoothstep(14.,60.,1./gl_FragCoord.w);gl_FragColor=vec4(o*k,body*.16*k)*nr;}`;
+const RIB = `varying vec2 v;uniform sampler2D tA;uniform float age,t,sp,hv;uniform vec3 c;${RAMP}
+/* the same swept gas as the great crescents, wound along the path this blade really took: x along it, y from the hilt to the edge */
+vec3 gas(float f,float x,float y){float k=mix(.74,.26,x),w=.02+.33*pow(sin(3.14159*pow(k,1.25)),1.4),a=radians(212.-236.*k),R=.86-w*(1.-y)*.96;vec2 p=vec2(R*cos(a),R*sin(a)+.1)*.5+.5;f=clamp(floor(f),0.,15.);return textureLod(tA,(vec2(mod(f,4.),3.-floor(f*.25))+p)*.25,.5).rgb;}
+void main(){float u=v.x,y=v.y,live=clamp(1.-u*1.02-age*.55,0.,1.);if(live<=0.)discard;float f=3.6+u*3.5+age*6.5;vec3 g=mix(gas(f,u,y),gas(f+1.,u,y),fract(f));
+ float h=clamp(g.g*(.62+.5*hv+.22*sp),0.,1.),k=smoothstep(0.,.35,live)*(.45+.55*sp)*(1.-smoothstep(.7,1.,age));
+ float edge=exp(-pow((1.-y)*30.,1.5))*smoothstep(.35,1.,live)*(1.-age);vec3 o=ramp(h)*h*g.r*(.55+.6*hv)+ramp(.9)*edge*(.35+.75*hv);float nr=smoothstep(14.,60.,1./gl_FragCoord.w);gl_FragColor=vec4(o*k,g.r*h*.3*k)*nr;}`;
 const ta = V(), tb = V(), tc = V(), td = V(), te = V(), tf = V(), ax = V();
 /** from one arm's length to another round the joint: the turn and the reach each go evenly */
 const swingAt = (p, q, k, o) => { const l = p.length(), m = q.length(), g = p.angleTo(q); ax.crossVectors(p, q); if (ax.lengthSq() < 1e-4 || g > 3) return o.copy(p).lerp(q, k); return o.copy(p).applyAxisAngle(ax.normalize(), g * k).multiplyScalar((l + (m - l) * k) / (l || 1)); };
 /** 刀光: at this speed of the edge (metres a second) the arc is at its widest and brightest */
-export const TRAIL = { fast: 900, fade: .09 };
+export const TRAIL = { fast: 900, fade: .20 };
 export class Trail {
   constructor(c, n = 18, name = 'sun') {
     this.n = n; this.on = false; this.age = 1; this.h = Array.from({ length: n + 1 }, () => [V(), V()]); this.L = 0; this.S = 3; const R = this.R = (n - 1) * this.S + 1, g = this.g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(R * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(R * 4), 2).setUsage(THREE.DynamicDrawUsage));
     const ix = []; for (let i = 0; i < R - 1; i++) { const a = i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } g.setIndex(ix);
-    const m = this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { age: { value: 1 }, sp: { value: 0 }, hv: { value: 0 }, t: U.uT, c: { value: V(c[0], c[1], c[2]).divideScalar(Math.max(c[0], c[1], c[2], .01)) } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: RIB });
+    const m = this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: 2, forceSinglePass: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { tA: gTex.arc, el: { value: elem(name) }, age: { value: 1 }, sp: { value: 0 }, hv: { value: 0 }, t: U.uT, c: { value: V(c[0], c[1], c[2]).divideScalar(Math.max(c[0], c[1], c[2], .01)) } }, vertexShader: `varying vec2 v;uniform float el;${PAL}void main(){v=uv;pal(int(el+.5));gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`, fragmentShader: RIB });
     this.m = new THREE.Mesh(g, m); this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 5; scene.add(this.m);
   }
   /** while the edge cuts, its path is laid down; afterwards the path stays where it was drawn and is eaten from the tail. A frozen moment changes nothing */
@@ -161,7 +163,7 @@ export const buzz = ms => { if (inp.touch) try { navigator.vibrate?.(Math.round(
 /** time is only bent briefly and never brought near a stop, except for the blow that ends it */
 export const slowmo = (k, t) => { if (t < 1) { k = Math.min(.8, k + .25); t *= .55; } feel.slow = k; feel.slowT = t; }; export const hitstop = t => feel.stop = Math.max(feel.stop, t);
 export let weather = {}; export const setWeather = w => weather = w; let boltT = 4; const GOLD = [1.5, 1.1, .55];
-export function clearFx() { for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4; p0 = 0; wrap = true; streaks.length = deb.length = 0; solidClear(); burstClear(); }
+export function clearFx() { for (let i = 0; i < N; i++) pool.array[i * 20 + 3] = -1e4; p0 = 0; wrap = true; streaks.length = deb.length = 0; solidClear(); burstClear(); galeClear(); }
 export function updateFx(dt, onBolt) {
   const cp = camera.position; nb = 0;
   if (weather.dust) {
@@ -174,7 +176,7 @@ export function updateFx(dt, onBolt) {
   sendPuffs(); mat.uniforms.uL.value.copy(sun.color).multiplyScalar(sun.intensity * .3); mat.uniforms.uA.value.copy(hemi.color).multiplyScalar(hemi.intensity * .55);
   for (let i = streaks.length - 1; i >= 0; i--) { const s = streaks[i]; s.t -= dt; if (s.t <= 0) { spare.push(s); streaks[i] = streaks[streaks.length - 1]; streaks.pop(); continue; } bc[0] = s.c0; bc[1] = s.c1; bc[2] = s.c2; if (s.fly) { s.v.y -= 95 * dt; const dg = Math.exp(-1.5 * dt); s.v.x *= dg; s.v.z *= dg; s.p.addScaledVector(s.v, dt); if (s.p.y < .6 && s.v.y < 0) { s.p.y = .6; s.v.y *= -.42; s.v.x *= .7; s.v.z *= .7; } /* white while young, then orange, then red */ const y0 = s.t / s.T; if (y0 < .45) { bc[1] *= .45 + y0; bc[2] *= .2 + y0; } bar(s.p, tp.copy(s.p).addScaledVector(s.v, -.042), s.w, bc, 7 * Math.min(1, s.t * 5)); } else bar(s.p, s.e, s.w * s.t / s.T, bc, 8); }
   if (chunks && (deb.length || chunks.count || plates.count)) { let nc = 0, np = 0; for (let i = deb.length - 1; i >= 0; i--) { const d = deb[i]; d.t -= dt; if (d.t < 0) { lost.push(d); deb[i] = deb[deb.length - 1]; deb.pop(); continue; } d.v.y -= 88 * dt; d.p.addScaledVector(d.v, dt); const g = phys.ground(d.p.x, d.p.z) + d.s * (d.pl ? .3 : .6); if (d.p.y < g) { d.p.y = g; if (d.v.y < -14 && Math.random() < .5) dust(d.p, d.s * 14, 2, weather.dust || [.6, .5, .4]); d.v.multiplyScalar(.5); d.v.y = Math.abs(d.v.y); if (d.v.y < 3) d.v.y = 0; d.w.multiplyScalar(.5); } const a = d.w.length() * dt; if (a > 1e-4) d.q.premultiply(qa.setFromAxisAngle(tp.copy(d.w).normalize(), a)); } for (let i = 0; i < deb.length; i++) { const d = deb[i]; m4.compose(d.p, d.q, sc.copy(d.k).multiplyScalar(d.s * Math.min(1, d.t * 1.6))); d.pl ? plates.setMatrixAt(np++, m4) : chunks.setMatrixAt(nc++, m4); } chunks.count = nc; plates.count = np; if (nc) chunks.instanceMatrix.needsUpdate = true; if (np) plates.instanceMatrix.needsUpdate = true; }
-  solidStep(dt); burstStep(dt);
+  solidStep(dt); burstStep(dt); galeStep(dt);
   for (const l of lights) l.intensity *= Math.exp(-9 * dt); 
 }
 export function flushBars() { if (!nb && !bars.count) return; bars.count = nb; if (!nb) return; bars.instanceMatrix.clearUpdateRanges(); bars.instanceMatrix.addUpdateRange(0, nb * 16); bars.instanceColor.clearUpdateRanges(); bars.instanceColor.addUpdateRange(0, nb * 3); bars.instanceMatrix.needsUpdate = bars.instanceColor.needsUpdate = true; }

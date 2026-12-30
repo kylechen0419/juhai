@@ -62,10 +62,19 @@ const wmat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: fal
     return p;}
    void main(){v=uv;vec3 p=S(uv),a=S(uv+vec2(.01,0.)),b=S(uv+vec2(0.,.02));vN2=normalize(mat3(modelMatrix)*cross(a-p,b-p));vH=n(vec2(uv.x*9.,uv.y*5.-uT*4.));vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
   fragmentShader: FOG_PARS + `uniform float uK,uM;uniform vec3 uC,uF;varying vec2 v;varying vec3 vN2;varying float vH;
-   float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1.,0.)),f.x),mix(h1(i+vec2(0.,1.)),h1(i+1.),f.x),f.y);}
-   void main(){vec2 q=vec2(v.x*(uM<.5?22.:14.),v.y*5.-uT*(uM<.5?2.6:uM<1.5?1.6:7.));float f=vn(q*vec2(1.,1.6))*.6+vn(q*vec2(2.7,4.))*.4;vec3 N=normalize(vN2+vec3(f-.5,0.,vH*.3)),E=normalize(cameraPosition-vW);if(dot(N,E)<0.)N=-N;
-    float fr=pow(1.-abs(dot(N,E)),3.),foam=smoothstep(.62,.95,f*.6+pow(v.y,3.)*.75+fr*.2),sp=pow(max(dot(reflect(-uSunD,N),E),0.),60.);vec3 c=mix(uC*(.55+.9*v.y),vec3(.35,.8,.85),fr*.7);c=mix(c,uF*1.15,foam);c+=sp*uFogSun*2.;
-    float a=mix(.74,.97,foam)*smoothstep(0.,.06,uK)*(uM<.5?smoothstep(0.,.08,v.x)*smoothstep(1.,.92,v.x):1.)*(1.-smoothstep(.93,1.,v.y)*(1.-foam));if(a<.01)discard;gl_FragColor=vec4(fogged(c,vW),a);}` });
+   float h1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+   /* noise that closes on itself round the ring (P cells), so the curtain has no seam */
+   float vn(vec2 p,float P){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.x,P),b=mod(i.x+1.,P);return mix(mix(h1(vec2(a,i.y)),h1(vec2(b,i.y)),f.x),mix(h1(vec2(a,i.y+1.)),h1(vec2(b,i.y+1.)),f.x),f.y);}
+   void main(){float y=v.y,sp=uM<.5?2.6:uM<1.5?2.2:6.,x=fract(v.x+(uM<.5?0.:y*.10));
+    float w=vn(vec2(x*8.,y*2.5-uT*sp*.5),8.)-.5,n1=vn(vec2(x*24.+w*3.,y*3.2-uT*sp),24.),n2=vn(vec2(x*64.+w*7.,y*7.-uT*sp*1.7),64.),n3=vn(vec2(x*160.,y*22.-uT*sp*3.),160.);
+    float vein=pow(1.-abs(2.*n1-1.),5.),fine=pow(1.-abs(2.*n2-1.),4.);
+    /* the lip tears: tongues, then threads, then drops */
+    float lip=.52+.42*vn(vec2(x*12.,uT*1.7),12.)+(n2-.5)*.24,cut=1.-smoothstep(lip-.03,lip+.03,y+(n3-.5)*.12*smoothstep(.3,.9,y));
+    vec3 N=normalize(vN2+vec3(n1-.5,(n2-.5)*.6,vH*.3)*.9),E=normalize(cameraPosition-vW);if(dot(N,E)<0.)N=-N;
+    float fr=pow(1.-abs(dot(N,E)),3.),gl=pow(max(dot(reflect(-uSunD,N),E),0.),70.);
+    float foam=clamp(vein*.55+fine*.4*smoothstep(.15,.7,y)+smoothstep(lip-.16,lip,y)*(.35+.65*n3)+smoothstep(.10,.0,y)*.6*n2,0.,1.);
+    vec3 c=mix(uC*(.35+.8*y+.5*n1),vec3(.30,.74,.82),fr*.8);c=mix(c,uF*1.1,foam*foam*(3.-2.*foam));c+=gl*uFogSun*3.;
+    float a=(mix(.30,.92,foam)+fr*.3)*cut*smoothstep(0.,.06,uK)*(uM<.5?smoothstep(0.,.08,v.x)*smoothstep(1.,.92,v.x):1.);if(a<.01)discard;gl_FragColor=vec4(fogged(c,vW),a);}` });
 const sheet = (a, b) => { const g = new THREE.PlaneGeometry(1, 1, a, b); g.translate(.5, .5, 0); return g; }; let W = null;
 export function initWater() { if (W) return; W = [0, 1, 2].map(i => { const m = new THREE.Mesh(sheet(i ? 72 : 60, 18), wmat()); m.material.uniforms.uM.value = i; m.frustumCulled = false; m.visible = false; m.renderOrder = 4; scene.add(m); return m; }); }
 /** kind 0 wall, 1 ring, 2 column; k how far it has risen, 0..1 */

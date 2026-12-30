@@ -1,19 +1,27 @@
-// The big pictures of a fight: what a skill does to the floor, the air and the steel around it, and when. All of it is fire, smoke, dust and sparks (burst.js, fx.js), never a drawn shape.
-import { rand, V, scene, warmTarget } from './core.js';
+// The big pictures of a fight: what a skill does to the floor, the air and the steel around it, and when. All of it is fire, smoke, water, ice and sparks (gale.js, burst.js, fx.js), simulated beforehand, never a drawn shape.
+import { rand, V, scene, warmTarget, shock } from './core.js';
+import * as G from './gale.js'; import { gale, MATTER } from './gale.js';
 import { dustRing, hitFire, ring, spark, light, debris } from './fx.js';
-import { card, HOT, POP, DUST, WISP } from './burst.js';
+import { card, HOT, DUST } from './burst.js';
 export const ARC = 0, FLOOR = 1, PILLAR = 2, DASH = 3, BURST = 4;
 /** machines that burn nothing: frost, sea water. The colour of what they throw up instead of fire */
 export const COLD = { lion: [.75, 1, 1.35], abyss: [.5, .9, 1.15] };
-const SOOT = [.34, .31, .29], d = V(), q = V();
+const d = V(), q = V();
 /** sh: which of the five, p middle, w and h half sizes, way +1 or -1 along the fight, name: whose, col: its light, floor: colour of the dust here */
-export function showOf(sh, p, w, h, way, name, col, floor) {
-  const cold = COLD[name], big = Math.min(1.5, w / 110);
-  if (sh === FLOOR) { dustRing(p, w * .8, cold || floor, .9); ring(p, w, .5, cold || col, .9); if (w > 90) debris(p, 8 * big, 44, 9, .25); light(q.copy(p).setY(p.y + 16), cold || [1, .6, .3], 2600 * big, w * 2.2); }
-  else if (sh === PILLAR) { for (let i = 0; i < 3; i++) { q.set(p.x, p.y + h * (.3 + i * .42), p.z); d.set(0, 34 + h * .5, 0); card(q, cold ? DUST : i ? POP : HOT, w * (.62 - i * .1), w * (1.05 - i * .1), .6 + i * .14, { v: d, d: 2.2, c: cold || SOOT, a: cold ? .7 : 1, heat: 1.2 }); } q.set(p.x, p.y + 10, p.z); spark(q, 30 * big, 150, col, d.set(0, 1, 0)); light(q, cold || [1, .5, .18], 5000 * big, 260); }
-  else if (sh === DASH) { for (let i = 0; i < 4; i++) { q.set(p.x + rand(-9, 9), 7, p.z - way * w * (.2 + i * .28)); card(q, DUST, 8, 20 + 7 * i, .7 + i * .08, { v: d.set(0, 7, -way * 34), c: cold || floor, a: .38, d: 2 }); } }
-  else if (sh === BURST) { hitFire(p, d.set(rand(-.2, .2), .5, way), Math.min(1, w / 120), cold); light(p, cold || [1, .55, .22], 4000 * big, 240); }
+export function showOf(sh, p, w, h, way, name, col, floor, T = .5, roll = 0) {
+  const cold = COLD[name], big = Math.min(1.5, w / 110), gem = MATTER[name]?.gem; d.set(0, 0, way);
+  if (sh === ARC) { /* a crescent of the machine's own matter; the larger ones have a second, thinner one behind them */
+    w0.set(0, 0, way); gale(p, G.ARC, w * .92, h * .92, .34 + T * .35, name, { d: w0, r: -roll * way * .8 + rand(-.22, .22), heat: 1.15, near: 34, grow: 1.1 }); if (w > 95) gale(p, G.ARC, w * .7, h * .62, .3 + T * .3, name, { d: w0, r: -roll * way * .8 + way * rand(.35, .8), a: .7, near: 20, grow: 1.2 }); light(q.copy(p), glowOf(name), 2600 * big, w * 2); if (w > 100) shock(p, .35); }
+  else if (sh === FLOOR) { dustRing(p, w * .8, cold || floor, .9); ring(p, w, .5, cold || col, .9); if (w > 80) gale(q.copy(p).setY(p.y - .9), G.CRACK, w * .62, w * .62, 2.4 + big, name, { r: rand(6.28), heat: 1 }); if (w > 90) { debris(p, 8 * big, 44, 9, .25); shock(p, .3 + .3 * big); } light(q.copy(p).setY(p.y + 16), glowOf(name), 2600 * big, w * 2.2); }
+  else if (sh === PILLAR) {
+    if (gem === G.WATER) { gale(p, G.WATER, h * .82, h * .82, .8, name, { d, near: -22 }); gale(q.copy(p), G.WATER, h * .5, h * .36, .62, name, { d: w0.set(0, 0, -way), a: .7, near: 26 }); }
+    else if (gem === G.ICE) { gale(p, G.ICE, h * .6, h * .6, .82, name, { d, near: 20 }); gale(q.set(p.x - 16, p.y, p.z + way * 12), G.ICE, h * .4, h * .4, .74, name, { d: w0.set(0, 0, -way), near: 8 }); }
+    else { { const H = Math.min(108, h * .66); /* behind the one it swallows, with a thinner one in front: the steel stays readable */ gale(q.set(p.x, p.y, p.z), G.COL, H * .72, H, .74 + .1 * big, name, { d, near: -14, grow: 1.05 }); gale(q, G.COL, H * .4, H * .62, .56, name, { d: w0.set(0, 0, -way), near: 26, a: .7, heat: .8, grow: 1.1 }); } if (gem === G.BOLT) for (let i = 0; i < 2; i++) { q.set(p.x, p.y + h * 1.9, p.z + (i ? -1 : 1) * rand(.1, .5) * w); gale(q, G.BOLT, h * .95, h * .5, .14 + i * .14, name, { d: w0.set(0, -1, 0), heat: .95, near: i ? -10 : 22 }); } }
+    q.set(p.x, p.y + 10, p.z); spark(q, 30 * big, 150, col, d.set(0, 1, 0)); if (w > 60) shock(q, .45); light(q, glowOf(name), 5000 * big, 260); }
+  else if (sh === DASH) { q.set(p.x, p.y, p.z - way * w * .55); gale(q, G.JET, w * .62, Math.max(16, h * .9), .42 + T * .2, name, { d, v: 60, heat: .95, near: 14 }); for (let i = 0; i < 4; i++) { q.set(p.x + rand(-9, 9), 7, p.z - way * w * (.2 + i * .28)); card(q, DUST, 8, 20 + 7 * i, .7 + i * .08, { v: d.set(0, 7, -way * 34), c: cold || floor, a: .38, d: 2 }); } }
+  else if (sh === BURST) { const z = Math.min(88, w * .56); hitFire(p, d.set(rand(-.2, .2), .5, way), Math.min(1, w / 120), 0, name); card(p, HOT, z * .55, z * .95, .5 + T * .25, { heat: 1.1, n: name, v: d.set(0, 10, way * 8) }); for (let i = 0; i < 5; i++) { const an = i / 5 * 6.283 + rand(.5); gale(p, gem === G.BOLT ? G.BOLT : G.JET, z * rand(.7, 1), z * .46, rand(.3, .5), name, { d: d.set(0, Math.sin(an), Math.cos(an)), v: 20, a: .9, near: 24 }); } shock(p, .4 + .4 * big); light(p, glowOf(name), 4000 * big, 240); }
 }
+const w0 = V(), glowOf = n => MATTER[n]?.lamp || (MATTER[n].lamp = (m => { const k = 1 / Math.max(...m); return m.map(x => x * k); })(MATTER[n].hot));
 /* what every skill draws, and when: [second, shape, ahead, up, half width, half height, life, roll, at: 0 oneself 1 the other one, strength]
    The shapes follow what the body does: a turn is a crescent, a stamp opens the floor, something that rises is a pillar, a rush leaves a wake */
 export const SHOW = {

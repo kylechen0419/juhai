@@ -59,6 +59,9 @@ https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks
 - Low Thud by Qvantor — https://freesound.org/s/879272/
 - Energy Sword Swing Heavy by Qvantor — https://freesound.org/s/886841/
 
+## Effect sheets (gale_arc, gale_gust, gale_matter)
+- Own work: fire, water and ice simulated and rendered with Blender 4.5 (Mantaflow, Cycles); blade light, lightning and cracks from own solvers. Sources in blender/.
+
 ## Fonts (SIL Open Font License 1.1, see fonts/OFL.txt)
 - Noto Sans TC — Google / Adobe
 - Barlow Condensed — The Barlow Project Authors
