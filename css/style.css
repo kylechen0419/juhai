@@ -73,10 +73,10 @@ kbd{display:inline-block;font:500 12px/1 var(--nu);letter-spacing:.04em;padding:
 
 /* ---- the hands */
 #tc{position:absolute;inset:0}.touch.play #tc{pointer-events:auto;touch-action:none}.cine.play #tc{pointer-events:none}
-#rest,#knob{display:none}.touch #rest,.touch #knob{display:block}
-#rest{position:absolute;left:calc(var(--kl) + 14px);bottom:calc(var(--kb) + 14px);width:clamp(108px,33*var(--vh),140px);height:clamp(108px,33*var(--vh),140px);background:none;opacity:.86;transition:opacity var(--t1)}
-#rest i,#knob i{position:absolute;inset:27%;border-radius:50%;background:none;box-shadow:0 5px 12px #000b}
-#knob{position:absolute;width:132px;height:132px;margin:-66px;opacity:0;pointer-events:none;background:none;transition:opacity var(--t1)}#tc.stick #rest{opacity:0!important}
+#rest{display:none}.touch #rest{display:block}
+#rest{position:absolute;left:calc(var(--kl) + 14px);bottom:calc(var(--kb) + 14px);width:clamp(124px,37*var(--vh),156px);height:clamp(124px,37*var(--vh),156px);background:none;opacity:.86;transition:opacity var(--t1)}
+#rest i{transition:transform .09s ease-out;position:absolute;inset:27%;border-radius:50%;background:none;box-shadow:0 5px 12px #000b}
+#rest.on{opacity:1}#rest.on i{transition:none;animation:none!important}
 #rest.look,#rest.red{opacity:1;filter:drop-shadow(0 0 10px var(--gold))}#rest.look i{animation:wag 2.2s infinite cubic-bezier(.4,0,.2,1)}@keyframes wag{0%,60%,100%{transform:none}30%{transform:translateX(30px)}}#rest.red{filter:drop-shadow(0 0 10px #e2664a)}#rest.red i{animation:fk .5s infinite cubic-bezier(.3,0,.3,1)}@keyframes fk{0%,40%,100%{transform:none}20%,60%{transform:translateX(-26px)}}
 .tb{position:absolute;right:calc(var(--kr) + var(--x) - var(--s)/2);bottom:calc(var(--kb) + var(--y) - var(--s)/2);width:var(--s);height:var(--s);display:grid;place-items:center;touch-action:none;border-radius:50%;transition:transform .4s var(--spr),opacity var(--t2)}
 .tb .pl{position:absolute;inset:0;border-radius:50%;background:none;box-shadow:0 4px 12px 1px #000a;pointer-events:none}

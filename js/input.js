@@ -1,5 +1,6 @@
 // Keyboard, mouse and touch, all reduced to one small state object.
 import { cfg, canvas, host, view, local } from './core.js';
+import { TUNE } from './tune.js';
 export const inp = { x: 0, y: 0, lx: 0, ly: 0, down: {}, hit: {}, locked: false, touch: matchMedia('(pointer:coarse)').matches, on: false };
 /** a hand on the glass: a blow, a guard, three skills. The step is in the stick (twice the same way), a blow close to a closed guard is the throw, and the art and the impact come up when there is a use for them */
 export const easy = () => inp.touch && !inp.pad;
@@ -14,18 +15,22 @@ export let onUnlock = { f: null }; document.addEventListener('pointerlockchange'
 const B = ['fire', 'mid', 'hook']; let last = null;
 canvas.addEventListener('mousedown', e => { if (inp.touch) return; if (inp.on && !inp.locked) lock(); press(B[e.button] || 'mid'); last = [e.clientX, e.clientY]; }); addEventListener('mouseup', e => lift(B[e.button] || 'mid'));
 addEventListener('mousemove', e => { if (inp.touch || !inp.on) return; let x = e.movementX || 0, y = e.movementY || 0; if (Math.abs(x) > 300 || Math.abs(y) > 300) return; inp.lx += x; inp.ly += y; });
-// touch: the left part of the picture is a stick, round buttons do the rest
-let stick = null; const REACH = 52;
-/** 搖桿快推兩下: out 推到幾成算一下, back 回到幾成以下算放開, gap 兩下最多隔幾毫秒 */
-const FLICK = { out: .62, back: .34, gap: 300 }, fl = { s: 0, d: 0, t: -1e9 };
+// touch: one stick that never leaves its place, wherever in the left part the thumb comes down; round buttons do the rest
+const S = TUNE.stick, FLICK = S.flick; let stick = null, up = false, low = false, wx = 0; const fl = { s: 0, d: 0, t: -1e9 };
 const flick = (x, y, t) => { if (fl.s) { if (Math.abs(x) < FLICK.back || x * fl.s < 0) fl.s = 0; } if (!fl.s && Math.abs(x) > FLICK.out && Math.abs(x) > Math.abs(y) * 1.2) { const s = Math.sign(x); fl.s = s; if (fl.d === s && t - fl.t < FLICK.gap) { inp.hit.dash = true; if (inp.on) inp.onPress?.('dash'); fl.d = 0; } else { fl.d = s; fl.t = t; } } };
-/** the keys are drawn small so that they hide nothing; the finger may land up to 10 px beside one */
+/** what the thumb means: a way to walk that is at full pace long before the rim, and up or down only when it is clearly pushed there. What has been taken is let go a little later than it was taken, so a trembling thumb never stutters */
+const steerBy = (x, y) => { const ax = Math.abs(x), v = ax < (wx && x * wx > 0 ? S.dead * .6 : S.dead) ? 0 : Math.sign(x) * Math.min(1, .45 + .55 * (ax - S.dead) / (S.full - S.dead)); wx = v; up = y > (up ? S.up * .7 : S.up) && y > ax * (up ? .7 : .9); low = -y > (low ? S.up * .7 : S.up) && -y > ax * (low ? .8 : 1.1); inp.x = v; inp.y = up ? 1 : low ? -1 : 0; };
+/** the finger may land up to 20 px beside a key */
 const near = (root, t) => { let best = null, m = 20; for (const b of root.querySelectorAll('[data-k]')) { const r = b.getBoundingClientRect(), d = Math.hypot(t.clientX - (r.left + r.right) / 2, t.clientY - (r.top + r.bottom) / 2) - r.width / 2; if (d < m && getComputedStyle(b).pointerEvents !== 'none') { m = d; best = b; } } return best; };
-export function bindTouch(root, knob) {
-  const dot = knob.firstElementChild;
-  root.addEventListener('touchstart', e => { for (const t of e.changedTouches) { const b = t.target.closest?.('[data-k]') || near(root, t), q = local(t); if (b) { b._t = t.identifier; b.classList.add('on'); press(b.dataset.k); } else if (q[0] < view.w * .45 && !stick) { stick = { id: t.identifier, x: q[0], y: q[1] }; root.classList.add('stick'); knob.style.cssText = `left:${q[0]}px;top:${q[1]}px;opacity:1`; } } e.preventDefault(); }, { passive: false }); addEventListener('touchstart', e => { if (!e.target.closest?.('button')) inp.hit.tap = true; }, { passive: true });
-  root.addEventListener('touchmove', e => { for (const t of e.changedTouches) if (stick?.id === t.identifier) { const q = local(t); let dx = q[0] - stick.x, dy = q[1] - stick.y; const l = Math.hypot(dx, dy); if (l > REACH) { /* the stick comes along with the thumb, so turning back answers at once */ const k = 1 - REACH / l; stick.x += dx * k; stick.y += dy * k; dx *= REACH / l; dy *= REACH / l; knob.style.left = stick.x + 'px'; knob.style.top = stick.y + 'px'; } inp.x = dx / REACH; inp.y = -dy / REACH; flick(inp.x, inp.y, e.timeStamp); dot.style.transform = `translate(${dx}px,${dy}px)`; } e.preventDefault(); }, { passive: false });
-  const end = e => { for (const t of e.changedTouches) { if (stick?.id === t.identifier) { stick = null; inp.x = inp.y = 0; fl.s = 0; knob.style.opacity = 0; root.classList.remove('stick'); dot.style.transform = ''; } root.querySelectorAll('[data-k]').forEach(b => { if (b._t === t.identifier) { b._t = null; b.classList.remove('on'); lift(b.dataset.k); } }); } }; root.addEventListener('touchend', end); root.addEventListener('touchcancel', end);
+export function bindTouch(root, base) {
+  const dot = base.firstElementChild, held = new Map();
+  const put = (t, time) => { const q = local(t), dx = q[0] - stick.x, dy = q[1] - stick.y, k = Math.min(1, stick.r / (Math.hypot(dx, dy) || 1)), x = dx * k, y = dy * k; dot.style.transform = `translate(${x}px,${y}px)`; steerBy(x / stick.r, -y / stick.r); flick(x / stick.r, -y / stick.r, time); };
+  root.addEventListener('touchstart', e => { e.preventDefault(); for (const t of e.changedTouches) { let b = t.target.closest?.('[data-k]'); const q = local(t);
+    if (!b && q[0] < view.w * .45) { if (stick) continue; const r = base.getBoundingClientRect(), c = local({ clientX: (r.left + r.right) / 2, clientY: (r.top + r.bottom) / 2 }); stick = { id: t.identifier, x: c[0], y: c[1], r: base.offsetWidth * S.reach }; base.classList.add('on'); put(t, e.timeStamp); continue; }
+    b ||= near(root, t); if (b) { held.set(t.identifier, b); b.classList.add('on'); press(b.dataset.k); } } }, { passive: false });
+  addEventListener('touchstart', e => { if (!e.target.closest?.('button')) inp.hit.tap = true; }, { passive: true });
+  root.addEventListener('touchmove', e => { e.preventDefault(); if (stick) for (const t of e.changedTouches) if (stick.id === t.identifier) put(t, e.timeStamp); }, { passive: false });
+  const end = e => { for (const t of e.changedTouches) { if (stick?.id === t.identifier) { stick = null; inp.x = inp.y = wx = 0; up = low = false; fl.s = 0; base.classList.remove('on'); dot.style.transform = ''; } const b = held.get(t.identifier); if (b) { held.delete(t.identifier); if (![...held.values()].includes(b)) { b.classList.remove('on'); lift(b.dataset.k); } } } }; root.addEventListener('touchend', end); root.addEventListener('touchcancel', end);
 }
 { // a turned page does not scroll the way the finger goes, so lists are moved by hand, and run on a little
   let box = null, ax = 1, y = 0, v = 0, t0 = 0, id = 0; const glide = () => { if (box || Math.abs(v) < .02 || !last_) return; last_[ax ? 'scrollTop' : 'scrollLeft'] -= v * 16; v *= .94; id = requestAnimationFrame(glide); }; let last_ = null;
