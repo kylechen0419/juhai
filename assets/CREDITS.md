@@ -1,6 +1,11 @@
 # 素材來源與授權
 
-以下素材全部是 Creative Commons Zero (CC0 1.0，公眾領域貢獻)，可自由使用，不要求署名；仍列出以示感謝。
+除了特別註明的以外，以下素材都是 Creative Commons Zero (CC0 1.0，公眾領域貢獻)，可自由使用，不要求署名；仍列出以示感謝。
+
+## 機甲動作（takes.bin，真人動作捕捉與動畫，轉換到十二台機甲的關節上）
+
+- Open Motion Project，ACCAD, The Ohio State University — 出拳與踢腿，**CC BY 3.0（需署名）**，已重新取樣、裁切並轉換骨架 — https://accad.osu.edu/research/motion-lab/mocap-system-and-data
+- Universal Animation Library 1、2，Quaternius — 揮劍與受擊，CC0 — https://quaternius.com
 
 ## 爆炸、火焰、煙（blast_a.webp、blast_b.webp、puff.jpg）
 

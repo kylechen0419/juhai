@@ -11,7 +11,7 @@
  --vw:1vw;--vh:1vh;--bar:0px;--it:env(safe-area-inset-top);--il:env(safe-area-inset-left);--ir:env(safe-area-inset-right);--ib:env(safe-area-inset-bottom);
  --l:max(18px,var(--il));--r:max(18px,var(--ir));--b:var(--ib);
  /* u: one hundredth of the picture's height; F, G, K: the diameters of the three sizes of button */
- --u:min(var(--vh),5.2px);--F:clamp(80px,22.5*var(--vh),100px);--G:calc(var(--F)*.72);--K:calc(var(--F)*.68);--kr:max(6px,var(--ir)*.65);--kl:max(6px,var(--il)*.65);--kb:max(6px,var(--ib)*.5)}
+ --u:min(var(--vh),5.2px);--F:clamp(86px,24*var(--vh),104px);--G:calc(var(--F)*.74);--K:calc(var(--F)*.68);--kr:max(6px,var(--ir)*.65);--kl:max(6px,var(--il)*.65);--kb:max(6px,var(--ib)*.5)}
 /* a phone held upright: the page itself lies on its side, and keeps clear of the bar and the notch */
 .turn{--it:0px;--il:max(env(safe-area-inset-top),var(--bar));--ir:env(safe-area-inset-bottom);--ib:env(safe-area-inset-left)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -91,7 +91,7 @@ kbd{display:inline-block;font:500 12px/1 var(--nu);letter-spacing:.04em;padding:
 .tb.rdy:before{content:'';position:absolute;inset:4%;z-index:2;border-radius:50%;pointer-events:none;background:linear-gradient(112deg,#fff0 40%,#fff8e8b0 50%,#fff0 60%) 160% 0/260% 100% no-repeat;animation:rdy .5s cubic-bezier(.3,0,.3,1) both}@keyframes rdy{to{background-position:-70% 0}}
 .tb[data-k=di]>.ic{color:#e79a70}.tb[data-k=thr]>.ic{color:#dcbc85}.tb kbd{position:absolute;z-index:3;top:-6px;right:-6px;margin:0}
 /* four that always stand there; the art, the impact and the throw come up when they can be used */
-.touch.ez .tb[data-k=di],.touch.ez .tb[data-k=thr],.touch.ez .tb[data-k=e].off{opacity:0;pointer-events:none;transform:scale(.6)}.touch.ez .tb[data-k=di].near,.touch.ez .tb[data-k=thr].near{opacity:1;pointer-events:auto;transform:none}.touch.ez .tb[data-k=di].near.pr,.touch.ez .tb[data-k=thr].near.pr,.touch.ez .tb[data-k=di].near.on,.touch.ez .tb[data-k=thr].near.on{transform:scale(.93)}.touch.ez .tb.want .pl{box-shadow:0 0 0 1.5px var(--gold),0 0 20px 4px #ffc21a80}
+.touch.ez .tb.want .pl{box-shadow:0 0 0 1.5px var(--gold),0 0 20px 4px #ffc21a80}
 .rp{position:absolute;width:78px;height:78px;border:1px solid #ffffffa0;border-radius:50%;opacity:0;pointer-events:none;z-index:8}.rp.lit{border-color:var(--gold)}
 /* while a great moment runs there is the picture and nothing else */
 .close #tc,.close #ps,.close .tip,.close .combo,.close .dat,.shot #tc,.shot #ps,.shot .tip,.shot .combo,.shot .dat{opacity:0!important;pointer-events:none!important}.page .ko,.page .tg,.page .combo,.page .call{opacity:0!important}

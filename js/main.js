@@ -2,7 +2,7 @@
 import * as C from './core.js';
 import { V, U, camera, clamp, lerp, smooth, rand, pick, cfg, post } from './core.js';
 import { phys } from './phys.js';
-import * as F from './fx.js'; import { log, watch, initDiag, lines } from './diag.js';
+import { loadTakes } from './takes.js'; import * as F from './fx.js'; import { log, watch, initDiag, lines } from './diag.js';
 import * as A from './audio.js'; import { listen } from './soundscape.js'; import { hypeArena, flashes, arenaStep, sideArena, AU as AR } from './arena.js';
 import * as W from './world.js';
 import { Titan } from './rig.js';
@@ -206,7 +206,7 @@ function menu() {
   const nm = sel.me; if (hallOf(nm, menu)) return; const L = save.lad, R = save.rush, DY = dayOf(nm), di = save.day?.d === DY.d ? save.day.i : 0, note = { daily: di > 2 ? '今天已完成' : `今天：${DY.rule[0]}${di ? `　${di}／3` : ''}`, ladder: L ? `${KIT[L.me].n}　第 ${L.i + 1}／11 戰` : ABOUT.ladder, versus: ABOUT.versus, rush: R?.n ? `最佳 ${R.n >= 12 ? '全破' : R.n + ' 場'}` : ABOUT.rush, practice: ABOUT.practice }, tl = (id, i, n) => `<button id="${id}">${ic(i)}<span>${n}</span></button>`;
   ui.screen(`<div class="hall home"><div class="hm">${mt('巨骸', 'lg')}<div class="ms">${Object.keys(MODE).map((k, i) => `<button class="${i ? '' : 'hot'}" data-m="${k}"><b>${k === 'ladder' && L ? '繼續征戰' : MODE[k]}</b><small>${note[k]}</small></button>`).join('')}</div><div class="tot">${row(7)}<b>${total(save)}</b>／36 個目標</div></div><div class="ut">${tl('nb', 'flag', '教學')}${tl('hp', 'book', '玩法')}${tl('st', 'gear', '設定')}${C.full.can() || C.full.ask() ? tl('fs', 'full', '全螢幕') : ''}</div></div>`, s => {
     const on = (q, f) => { const e = s.querySelector(q); if (e) e.onclick = f; }, hm = s.querySelector('.hm'); room(hm.offsetLeft + hm.offsetWidth + 8, s.querySelector('.ut').offsetLeft - 4, 8, C.view.h - 14); for (const b of s.querySelectorAll('[data-m]')) b.onclick = () => { A.initAudio(); select(b.dataset.m); };
-    on('#nb', () => { A.initAudio(); prologue(); }); on('#hp', () => ui.help(menu, prologue)); on('#st', () => ui.settings(menu)); on('#fs', C.full.can() ? C.full.flip : () => { carry(); ui.large(menu); }); fetchNext();
+    on('#nb', () => { A.initAudio(); prologue(); }); on('#hp', () => ui.help(menu, prologue)); on('#st', () => ui.settings(menu)); on('#fs', C.full.can() ? C.full.flip : () => { carry(); try { localStorage.setItem('juhai.fs', 1); } catch {} ui.large(menu); }); if (!C.full.can() && !localStorage.getItem('juhai.fs')) s.querySelector('#fs')?.classList.add('new'); fetchNext();
   }, false);
 }
 /** the second page. Heads on the left, the whole machine in the middle, what it can do on the right, one button to go on. Touch a skill and the machine shows it */
@@ -320,7 +320,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 (async () => {
   try {
-    const tk = () => loading.tick(), tex = await C.loadTextures(tk), first = [...new Set([save.last])]; await Promise.all([loadHangar(), ...first.map(n => C.loadModel(n, KIT[n].glow)), ...['street', 'city', 'vista', 'wall'].map(n => C.loadModel(n))].map(p => p.then(tk))); F.initFx(tex); W.buildWorld(); initProps(); initWater(); rung(g.tier0, true); C.resize(true); stage(save.last, 1); menu(); C.warm();
+    const tk = () => loading.tick(), tex = (await loadTakes().catch(e => log('動作資料沒載到：' + e.message)), await C.loadTextures(tk)), first = [...new Set([save.last])]; await Promise.all([loadHangar(), ...first.map(n => C.loadModel(n, KIT[n].glow)), ...['street', 'city', 'vista', 'wall'].map(n => C.loadModel(n))].map(p => p.then(tk))); F.initFx(tex); W.buildWorld(); initProps(); initWater(); rung(g.tier0, true); C.resize(true); stage(save.last, 1); menu(); C.warm();
     requestAnimationFrame(t => { prev = t; frame(t); loading.done(); g.ready = true; const L = save.lad, q = [...(L ? [L.me, foes(L.me)[L.i], foes(L.me)[L.i + 1]].filter(Boolean) : ['sun', 'flame']), ...(C.PHONE ? [] : NAMES)]; /* a phone keeps only what is needed next in memory */ (async () => { for (const n of q) { while (g.duel) await new Promise(r => setTimeout(r, 500)); /* never unpack a machine in the middle of a fight */ await C.loadModel(n, KIT[n].glow).catch(() => {}); await new Promise(r => setTimeout(r, 1200)); } })(); });
   } catch (e) { console.error(e); loading.el.insertAdjacentHTML('beforeend', `<p style="max-width:80vw">讀不進來：${String(e.message || e)}<br>這個遊戲需要支援 WebGL 2 的瀏覽器，請用新版 Chrome、Edge 或 Safari 再開一次。</p>`); }
 })();

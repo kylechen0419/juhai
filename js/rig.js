@@ -1,6 +1,7 @@
 import { TUNE } from './tune.js';
 import { lord, N as LN, AXIS, JOINT } from './stand.js';
 import { GUISE, CARRY } from './guise.js';
+import { CAST, bake } from './takes.js';
 // Rigid-part figures (one skinned mesh) and the titans built on them: planted feet, two-bone legs, key-pose attacks.
 import { THREE, casts, V, scene, paint, protos, clamp, lerp, angDiff, Spring3, Dyn, spring, TAU, noise1, sat, gust, cfg, U } from './core.js';
 import { Body, partBVH, phys } from './phys.js';
@@ -113,6 +114,8 @@ const ZERO3 = V(), eul = new THREE.Euler(), v1 = V(), v2 = V(), v3 = V(), v4 = V
 const basis = (d, pole, m) => { v4.copy(d).normalize(); v5.crossVectors(v4, pole).normalize(); v6.crossVectors(v5, v4); return m.makeBasis(v4, v5, v6); };
 
 /** one group of joints a step nearer its pose: an implicit spring. Kept apart from the rest because it runs a few hundred times a frame */
+/** a body does not jump into a new movement: for the first tenth of a second it is led there softly */
+const EASE_IN = t => { const u = Math.min(1, t / .11); return u * u * (3 - 2 * u); };
 function chase(C, W, A, E, F, r, k, f, q, h, inv, dt, moving, own) {
   for (let i = r[0], e = i + r[1]; i < e; i++) {
     const x = C[i]; let g = A[i] + (E[i] - A[i]) * k; if (own !== 0) g += F[i] * own;
@@ -128,6 +131,7 @@ export const SNAP = { k: 9, max: 15 };
 /** 選角待機: breath 呼吸起伏, wing 翅膀與浮游件擺動幾成, shift 重心左右換腳（公尺） */
 export const IDLE = { shift: 1.3, breath: .42, wing: .8 };
 export const SPRINGY = { hz: .26, deep: .45, rock: .12 };
+const TAKEN = {}; export const forget = () => { for (const k in TAKEN) delete TAKEN[k]; };
 export class Titan extends Rig {
   /** stand like a statue that has motors: see stand.js. drop: begin on one knee, switched off, and rise after `wait` */
   rule(drop, wait = 0) { const L = lord(this.name); this.stance = 'lord'; this.reign = { L, i: 0, x: Float32Array.from(drop ? L.drop : L.beats[0].to), v: new Float32Array(LN), wait, t: 0, held: 0, on: !drop, g: L.beats[0].g ? 1 : 0, w: drop ? 1 : 0 }; return this; }
@@ -153,8 +157,10 @@ export class Titan extends Rig {
     let tip = V(0, 0, 10); const A = P.geo.attributes.position.array, I = P.geo.index.array, hp = L('handR'); for (const [st, n] of P.ranges.handR) for (let i = st; i < st + n; i++) { const j = I[i] * 3; if (A[j + 2] - hp.z > tip.z) tip.set(A[j] - hp.x, A[j + 1] - hp.y, A[j + 2] - hp.z); } this.tip = tip; this.hilt = V(tip.x * .3 + .6, -5, tip.z * .3); this.reach = (this.armK + tip.z) * S;
     this.hipY = P.parts.pelvis.pivot.y; this.grip = GRIP[name] || 0; this.dual = name === 'flame' || name === 'lion'; this.edge = 'handR'; this.fresh = 0; this.hurt = 0; this.pts = {}; for (const q of P.data.pts) (this.pts[q.k] ||= []).push({ part: q.p, c: V(...q.c) }); this.bodies = P.order.map(n => { const bv = partBVH(P, n); const b = new Body(bv, { kind: 'titan', owner: this, part: n }); b.ghost = !solid; b.on = bv.n > 0; return b; });
     this.skirt = P.skirt && P.skirt.filter(k => k.m).map(k => ({ n: k.n, x: k.x, f: k.f, L: k.pivot.y - k.low, o: this.b[k.n].rest, a: new Dyn(3.4, .5, 0), w: new Dyn(3, .55, 0) }));
-    this.wa = V(); this.wb = V(); this.pa = V(); this.pb = V(); this.C = F.c || PLAIN; this.rk = 0; this.hov = 0; this.FF = new Float32Array(NJ); if (GUISE[name]) this.learn();
+    this.wa = V(); this.wb = V(); this.pa = V(); this.pb = V(); this.C = F.c || PLAIN; this.rk = 0; this.hov = 0; this.FF = new Float32Array(NJ); if (GUISE[name]) this.learn(); this.takes = {};
   }
+  /** the recording behind a move, worked out the first time this kind of machine needs it */
+  take(name) { const c = (CAST[this.name] || {})[name] || CAST.all?.[name]; if (!c) return null; const B = TAKEN[this.name] ||= {}; return B[name] ||= bake(MOVES[name], this, c, POSE.fight, NJ, EASE); }
   /** the stances of guise.js say where the fists are; the angles that put them there are worked out once for each body and kept */
   learn() {
     const F = this.F, L = GUISE[this.name](), B = this.b, A = POSE.fight, S = this.scale, h = this.hipY / 63, e = new THREE.Euler(); if (!F.S) { F.S = {}; for (const k in L) {
@@ -180,9 +186,9 @@ export class Titan extends Rig {
   kill() { this.dropBodies(); this.trail?.kill(); super.kill(); }
   place(x, z, yaw) { this.p.set(x, phys.ground(x, z), z); this.yaw = yaw; this.v.set(0, 0, 0); this.gy = undefined; this.yv = 0; this.lastYaw = undefined; this.vs.on = false; for (const l of this.legs) { this.foot(l, v1); l.p.copy(v1); l.to.copy(v1); l.t = 1; l.yaw = yaw; } this.update(0); this.update(0); return this; }
   /** the frame a blow lands: the body is already part of the way to where it is being knocked, so that the freeze shows the blow and not the moment before it */
-  jolt(k) { const m = this.move, C = this.cur, W = this.cv; if (!m) return; const E = m.m.k[0][1], r = k / Math.max(m.m.k[0][0] / m.sp, .05) * .35; for (let i = 0; i < 27; i++) { const d = E[i] - C[i]; C[i] += d * k; W[i] += d * r; } m.from.set(C); /* the move goes on from here, not from where the body stood before */ }
+  jolt(k) { const m = this.move, C = this.cur, W = this.cv; if (!m) return; const E = m.take ? m.take[Math.min(m.take.length - 1, 2)] : m.m.k[0][1], r = k / Math.max(m.m.k[0][0] / m.sp, .05) * .35; for (let i = 0; i < 27; i++) { const d = E[i] - C[i]; C[i] += d * k; W[i] += d * r; } m.from.set(C); /* the move goes on from here, not from where the body stood before */ }
   /** the same for whoever strikes: arm, trunk and hips are thrown out to the full length of the blow, and that is the picture the freeze holds */
-  strike(k) { const m = this.move, C = this.cur; if (!m || !m.m.hit) return; const K = m.m.k, H = m.m.hits; let e = m.m.hit[1]; if (H) for (const h of H) if (m.t < h[1] + .03) { e = h[1]; break; } let i = 0; while (i < K.length - 1 && K[i][0] < e - .06) i++; const E = K[i][1]; for (let j = 0; j < 27; j++) if (Math.abs(E[j] - C[j]) < 2.6 || j > 23) C[j] += (E[j] - C[j]) * k; }
+  strike(k) { const m = this.move, C = this.cur; if (!m || !m.m.hit) return; const K = m.m.k, H = m.m.hits; let e = m.m.hit[1]; if (H) for (const h of H) if (m.t < h[1] + .03) { e = h[1]; break; } let i = 0; while (i < K.length - 1 && K[i][0] < e - .06) i++; const E = m.take ? m.take[Math.min(m.take.length - 1, Math.round((m.m.hits ? e : (m.m.hit[0] + e) / 2) * 30))] : K[i][1]; for (let j = 0; j < 27; j++) if (Math.abs(E[j] - C[j]) < 2.6 || j > 23) C[j] += (E[j] - C[j]) * k; }
   /** how fast a move runs through its own score just now. Yours: a short wind-up, a blow, a breath in which it stays stretched out, and home.
       Theirs: quickly up into the wind-up, held there so that it can be read, then let go all at once; in all it takes as long as it always did */
   rate(m) {
@@ -193,7 +199,7 @@ export class Titan extends Rig {
   snap() { this.v.set(0, 0, 0); this.gy = undefined; this.vs.on = false; for (const l of this.legs) { this.foot(l, v1); l.p.copy(v1); l.to.copy(v1); l.t = 1; l.yaw = this.yaw; } return this; }
   dir(o = V()) { return o.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
   foot(l, o) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), S = this.scale, k = this.stance === 'idle' ? .25 : 1, z = l.z * k + l.oz, h = l.home + l.ox; o.set(this.p.x + (c * h + s * z) * S, 0, this.p.z + (-s * h + c * z) * S); o.y = phys.ground(o.x, o.z); return o; }
-  act(name, sp = 1, cb) { const m = MOVES[name]; this.cur[27] -= TAU * Math.round(this.cur[27] / TAU); this.cur[16] -= TAU * Math.round(this.cur[16] / TAU); this.move = { m, name, t: 0, sp, cb, from: Float32Array.from(this.cur), hit: new Set(), done: {} }; return this.move; }
+  act(name, sp = 1, cb) { const m = MOVES[name]; this.cur[27] -= TAU * Math.round(this.cur[27] / TAU); this.cur[16] -= TAU * Math.round(this.cur[16] / TAU); this.move = { m, name, t: 0, sp, cb, from: Float32Array.from(this.cur), hit: new Set(), done: {}, take: this.take(name) }; return this.move; }
   get busy() { return !!this.move; }
   /** turn towards a heading like something heavy: it builds up, is capped, and carries on a little past */
   turnTo(want, rate, dt, f = 1.5) { this.turned = true; const w = f * TAU * this.wm, h = dt * w * w, e = angDiff(this.yaw, want); this.yv = clamp((this.yv + h * e) / (1 + 2 * dt * .74 * w + dt * h), -rate, rate); this.yaw += this.yv * dt; }
@@ -201,10 +207,10 @@ export class Titan extends Rig {
   flinch(x, z, k, hi = 0) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw), fw = x * s + z * c, sd = x * c - z * s, q = k / this.mass, v = this.fx.v; v.x += fw * q * (1 + hi * .5); v.z -= sd * q * .9; v.y += (sd > 0 ? 1 : -1) * q * .55 * (.4 + Math.abs(sd)); this.hv = (this.hv || 0) - Math.min(26, q * 5); this.cv[6] += fw * q * 1.6; this.cv[9] += fw * q * .8; this.cv[18] += fw * q * .8; this.cv[11] -= q * .5; this.cv[20] += q * .5; this.shiver = Math.min(1.4, k * .42); this.effort = Math.min(1, this.effort + k * .06); }
   /** the feet follow the same score as the arms: when the next key asks for a new footing, that foot leaves the ground so as to land with it */
   steps(dt) {
-    const m = this.move; let E = null, left = .3; const R = !m && this.stance === 'lord' && this.reign; if (m) { const K = m.m.k; let i = 0; while (i < K.length - 1 && m.t > K[i][0]) i++; E = K[i][1]; left = (K[i][0] - m.t) / m.sp; }
+    const m = this.move; let E = null, left = .3; const R = !m && this.stance === 'lord' && this.reign; if (m) { const K = m.m.k; let i = 0; while (i < K.length - 1 && m.t > K[i][0]) i++; E = K[i][1]; left = (K[i][0] - m.t) / m.sp; if (m.take) E = m.take[Math.min(m.take.length - 1, Math.round(m.t * 30) + 2)]; }
     for (const l of this.legs) { const w = E && E[l.s], up = w && w.length > 2 ? w : null; if (up) { if (!l.up) { l.up = up; l.k.x = l.p.x - this.p.x; l.k.y = l.p.y - this.p.y; l.k.z = l.p.z - this.p.z; l.t = 1; } l.up = up; continue; }
       if (l.up) { l.up = null; l.ox = l.oz = 0; l.t = 0; l.T = .3; l.y0 = l.yaw; l.from.copy(l.p); this.next = l === this.legs[0] ? 0 : 1; }
-      const ox = R ? l.x * R.L.beats[0].w : w ? w[0] : 0, oz = R ? l.x * R.L.beats[0].z : w ? w[1] : 0; if (ox === l.ox && oz === l.oz) continue; const far = Math.abs(ox - l.ox) + Math.abs(oz - l.oz); l.ox = ox; l.oz = oz; if (far > 5 && this.y <= .2 * this.scale && m) { l.y0 = l.yaw; l.from.copy(l.p); l.t = 0; l.T = clamp(left * .92, .12, .55) * Math.max(1, Math.sqrt(this.scale)); l.hard = far > 18; } }
+      const ox = R ? l.x * R.L.beats[0].w : w ? w[0] : 0, oz = R ? l.x * R.L.beats[0].z : w ? w[1] : 0; if (ox === l.ox && oz === l.oz) continue; const far = Math.abs(ox - l.ox) + Math.abs(oz - l.oz); l.ox = ox; l.oz = oz; if (far > 5 && this.y <= .2 * this.scale && m) { l.y0 = l.yaw; l.from.copy(l.p); l.t = 0; l.T = clamp((w?.land !== undefined ? (w.land - m.t) / m.sp + .05 : left) * .92, .12, .55) * Math.max(1, Math.sqrt(this.scale)); l.hard = far > 18; } }
   }
   /** a foot carried through the air towards a place given from the hip: the kick */
   lift(l, dt) {
@@ -239,16 +245,16 @@ export class Titan extends Rig {
     const m = this.move, C = this.cur, W = this.cv, B = this.b; let K, mt = 0;
     let msp = m ? m.sp : 1; if (m) { msp *= this.rate(m); m.t += dt * msp; mt = m.t; K = m.m.k; m.cb?.(m, this);
       /* the blow does not stop at its mark: every joint is let go with some of its speed left, swings past and is pulled back by its own spring */
-      if (m.m.hit && !m.ov && m.t >= m.m.hit[1] && !m.sk) { m.ov = 1; let i = 0; while (i < K.length - 1 && K[i][0] < m.m.hit[1] - .06) i++; const E = K[i][1], A = i ? K[i - 1][1] : m.from; for (let j = 0; j < 24; j++) W[j] += clamp((E[j] - A[j]) * SNAP.k, -SNAP.max, SNAP.max); }
+      if (m.m.hit && !m.ov && m.t >= m.m.hit[1] && !m.sk) { m.ov = 1; let i = 0; while (i < K.length - 1 && K[i][0] < m.m.hit[1] - .06) i++; const E = K[i][1], A = i ? K[i - 1][1] : m.from; if (!m.take) for (let j = 0; j < 24; j++) W[j] += clamp((E[j] - A[j]) * SNAP.k, -SNAP.max, SNAP.max); }
       if (m.t >= m.m.len && this.move === m) { this.move = null; m.end?.(); } }
-    if (!this.move) { if (Math.abs(C[27]) > 3.2) C[27] -= TAU * Math.round(C[27] / TAU); if (Math.abs(C[16]) > 3.2) C[16] -= TAU * Math.round(C[16] / TAU); if (Math.abs(C[29]) > 3.2 && this.P.disc !== 100) C[29] -= TAU * Math.round(C[29] / TAU); } const st = this.stance, rest = POSE[st] || POSE.idle, fast = m ? 2.1 * Math.max(1, msp) : (QUICK[st] || .62) * this.wm, my = this.F.S, gd = my && (m ? m.name === 'block' : st === 'guard'), own = this.F.f && !dead(st) ? my && (gd || m || st === 'fight') ? 1 : st === 'fight' ? 1 : st === 'idle' ? .45 : .3 : 0;
+    if (!this.move) { if (Math.abs(C[27]) > 3.2) C[27] -= TAU * Math.round(C[27] / TAU); if (Math.abs(C[16]) > 3.2) C[16] -= TAU * Math.round(C[16] / TAU); if (Math.abs(C[29]) > 3.2 && this.P.disc !== 100) C[29] -= TAU * Math.round(C[29] / TAU); } const st = this.stance, rest = POSE[st] || POSE.idle, fast = m ? (m.take ? 1.25 + 1.75 * EASE_IN(m.age = (m.age || 0) + dt) : 2.1) * Math.max(1, msp) : (QUICK[st] || .62) * this.wm, my = this.F.S, gd = my && (m ? m.name === 'block' : st === 'guard'), own = this.F.f && !dead(st) ? my && (gd || m || st === 'fight') ? 1 : st === 'fight' ? 1 : st === 'idle' ? .45 : .3 : 0;
     /* standing it holds its own stance; the faster it walks in, the more it goes over into its own way of coming at somebody */ if (my) { const fw = (this.v.x * Math.sin(this.yaw) + this.v.z * Math.cos(this.yaw)) / S, to = m || air || st !== 'fight' ? 0 : clamp((fw - 14) / 26); this.rk += (to - this.rk) * (1 - Math.exp(-7 * dt)); const q = this.rk, A0 = my.st, A1 = my.go, o = this.FF; for (let i = 0; i < NJ; i++) o[i] = A0[i] + (A1[i] - A0[i]) * q; }
     const FF = gd ? my.gd : my && (m || st === 'fight') ? this.FF : this.F.f;
     const reign = st === 'lord' && this.reign && !m; if (reign) { const u = Math.exp(-3.2 * dt); C[27] *= u; C[16] *= u; W[27] *= u; W[16] *= u; if (dt) this.motors(dt); else for (let i = 0; i < 16; i++) C[JOINT[i]] = this.reign.x[i]; }
     for (let j = 0; j < 13; j++) {
       if (reign && (j < 3 || j > 8)) continue; const w = SW[j] * fast, z = SZ[j], f = 1 + 2 * dt * z * w, h = dt * w * w, q = dt * h, inv = 1 / (f + q); let A = rest, E = rest, k = 1;
-      if (m) { const t = mt + 2 * z / w * msp * (j < 3 ? .9 : .72); let i = 0; while (i < K.length - 1 && t > K[i][0]) i++; const t0 = i ? K[i - 1][0] : 0; A = i ? K[i - 1][1] : m.from; E = K[i][1]; k = EASE[K[i][2]](clamp((t - t0) / (K[i][0] - t0))); }
-      chase(C, W, A, E, FF, GR[j], k, f, q, h, inv, dt, !!m, own ? m && !gd ? (A === P0f ? 1 - k : 0) + (E === P0f ? k : 0) : own : 0);
+      if (m && m.take) { const L = m.take, t = Math.min(L.length - 1.001, (mt + 2 * z / w * msp * .9) * 30), i = Math.floor(t); A = L[i]; E = L[i + 1]; k = t - i; } else if (m) { const t = mt + 2 * z / w * msp * (j < 3 ? .9 : .72); let i = 0; while (i < K.length - 1 && t > K[i][0]) i++; const t0 = i ? K[i - 1][0] : 0; A = i ? K[i - 1][1] : m.from; E = K[i][1]; k = EASE[K[i][2]](clamp((t - t0) / (K[i][0] - t0))); }
+      chase(C, W, A, E, FF, GR[j], k, f, q, h, inv, dt, !!m, m?.take ? 0 : own ? m && !gd ? (A === P0f ? 1 - k : 0) + (E === P0f ? k : 0) : own : 0);
     }
     // nothing here shares a clock: breath, weight, gaze and grip each run on their own irregular time
     const w = m ? .25 : clamp(sp / 14), a = clamp((this.legs[0].p.x - this.legs[1].p.x) * Math.sin(this.yaw) / S / 26 + (this.legs[0].p.z - this.legs[1].p.z) * Math.cos(this.yaw) / S / 26, -1, 1), alive = st !== 'dead', still = !m && sp < 3 && alive, N = this.time + this.ph;
