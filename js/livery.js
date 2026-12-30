@@ -7,8 +7,5 @@ export const LIV = {
   abyss: { a: '#08a9a4', b: '#f0a65a', d: '#013a44', l: '#7df5e8', k: '#001a1a' }, sakura: { a: '#ff4f86', b: '#fff0f4', d: '#7a0838', l: '#ffb0c9', k: '#2a0010' },
   phoenix: { a: '#ff3b12', b: '#ffd558', d: '#6a0a00', l: '#ff9a62', k: '#fff' }, asura: { a: '#8238ee', b: '#efbd52', d: '#25065a', l: '#c79aff', k: '#fff' },
 };
-/** the same paint in the light of the hall, for the interface: half the colour, one brightness for all twelve. The machines themselves stay as bright as they are */
-const soft = (h, S, L) => { const n = parseInt(h.slice(1), 16), r = (n >> 16) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255, x = Math.max(r, g, b), m = Math.min(r, g, b), d = x - m || 1e-6, H = (x === r ? (g - b) / d + 6 : x === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 % 360, q = 1 - Math.abs(x + m - 1); return `hsl(${H.toFixed(0)} ${(Math.min(1, d / (q || 1)) * S).toFixed(0)}% ${L}%)`; };
-export const SOFT = Object.fromEntries(Object.entries(LIV).map(([n, c]) => [n, { a: soft(c.a, 58, 34), b: '#cda86c', d: soft(c.a, 42, 13), l: soft(c.a, 52, 50), k: '#0b0b0c' }]));
 /** as a string of custom properties */
-export const wear = n => { const c = SOFT[n]; return `--a:${c.a};--bb:${c.b};--dd:${c.d};--ll:${c.l};--kk:${c.k};`; };
+export const wear = n => { const c = LIV[n]; return `--a:${c.a};--bb:${c.b};--dd:${c.d};--ll:${c.l};--kk:${c.k};`; };

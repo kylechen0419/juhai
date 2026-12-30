@@ -6,7 +6,7 @@ import { play, setVol } from './audio.js';
 import { KIT, STR } from './kit.js';
 import { GAUGE } from './gauge.js';
 import { FORGED } from './forged.js';
-import { SOFT, wear } from './livery.js';
+import { LIV, wear } from './livery.js';
 const root = document.getElementById('ui'), el = h => { const d = document.createElement('div'); d.innerHTML = h.trim(); return d.firstChild; }, $ = (s, r = root) => r.querySelector(s);
 // line icons on a 24 grid
 const IC = {
@@ -81,7 +81,7 @@ const tapKey = k => { press(k); lift(k); }; $('#ps').addEventListener('click', (
 /** project a point to the screen; false when it is behind the lens */
 const at2 = p => { v.copy(p).applyMatrix4(camera.matrixWorldInverse); const back = v.z > 0; v.applyMatrix4(camera.projectionMatrix); if (back) { v.x = -v.x; v.y = -v.y; } return !back; };
 /** an element puts on a machine's paint */
-const dress = (e, n) => { if (e._w === n) return; e._w = n; const c = SOFT[n]; for (const [k, v] of [['--a', c.a], ['--bb', c.b], ['--dd', c.d], ['--ll', c.l], ['--kk', c.k]]) e.style.setProperty(k, v); };
+const dress = (e, n) => { if (e._w === n) return; e._w = n; const c = LIV[n]; for (const [k, v] of [['--a', c.a], ['--bb', c.b], ['--dd', c.d], ['--ll', c.l], ['--kk', c.k]]) e.style.setProperty(k, v); };
 export const ui = {
   wear: n => dress(root, n),
   root, el, $, onSkip: null, ic,
@@ -113,7 +113,7 @@ export const ui = {
   /** the fight card. L: me, foe, banner, line of each; done is called once, when it has run its time or a hand wants to get on */
   versus(L, done) {
     const e = E.vs, half = (c, n, tag, say) => `<div class="h ${c}" style="${wear(n)}"><div class="f" style="${bust(n)}"></div><div class="w"><em>${tag}</em>${mt(KIT[n].n)}<p>「${say}」</p></div></div>`;
-    e.innerHTML = half('a', L.me, '挑戰者', L.mine) + half('b', L.foe, L.tag, L.his) + `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="z" vector-effect="non-scaling-stroke" d="M54.1 0 46.1 100"/></svg><div class="v">${mt('VS')}${Array.from({ length: 14 }, (_, i) => `<u style="--a:${i * 25.7 + (i % 3) * 9}deg;--n:${(i * 7 % 10) / 10};--l:${40 + i * 13 % 50}px"></u>`).join('')}</div><div class="t"><b>${L.en}</b><i>${L.zh}</i></div><i class="fl"></i>`;
+    e.innerHTML = half('a', L.me, '挑戰者', L.mine) + half('b', L.foe, L.tag, L.his) + `<svg viewBox="0 0 100 100" preserveAspectRatio="none"><path class="z" vector-effect="non-scaling-stroke" d="M54.1 0 46.1 100"/><path class="z y" vector-effect="non-scaling-stroke" d="M55.3 0 47.3 100"/></svg><div class="v">${mt('VS')}${Array.from({ length: 14 }, (_, i) => `<u style="--a:${i * 25.7 + (i % 3) * 9}deg;--n:${(i * 7 % 10) / 10};--l:${40 + i * 13 % 50}px"></u>`).join('')}</div><div class="t"><b>${L.en}</b><i>${L.zh}</i></div><i class="fl"></i>`;
     e.classList.add('on'); const q = s => $(s, e), O = 'cubic-bezier(.1,.9,.2,1)'; move(q('.a'), [{ transform: 'translateX(-62%)' }, { transform: 'translateX(1.6%)', offset: .7 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.5,0,.4,1)' }); move(q('.b'), [{ transform: 'translateX(62%)' }, { transform: 'translateX(-1.6%)', offset: .7 }, { transform: 'none' }], { duration: 420, easing: 'cubic-bezier(.5,0,.4,1)' });
     move(q('.z'), [{ opacity: 0 }, { opacity: 0, offset: .99 }, { opacity: 1 }], { duration: 300 }); move(q('.fl'), [{ opacity: 0 }, { opacity: 0, offset: .4 }, { opacity: .9 * cfg.flash, offset: .42 }, { opacity: 0 }], { duration: 700 }); move(q('.v'), [{ transform: 'translate(-50%,-50%) scale(5) rotate(18deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.9)', opacity: 1, offset: .5, easing: SPR }, { transform: 'translate(-50%,-50%)', opacity: 1 }], { duration: 620, delay: 300, fill: 'backwards', easing: 'cubic-bezier(.6,0,.9,.5)' });
     e.querySelectorAll('.w').forEach((w, i) => move(w, [{ transform: `translateX(${i ? 90 : -90}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 520, delay: 380 + i * 90, fill: 'backwards', easing: O })); move(q('.t'), [{ transform: 'translateY(110%)' }, { transform: 'none' }], { duration: 460, delay: 520, fill: 'backwards', easing: O });
@@ -143,7 +143,7 @@ export const ui = {
     const S = $('#screens'); wake(); for (const o of [...S.children]) { if (o._bye) continue; o._bye = 1; o.inert = true; o.classList.add('bye'); o.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); o.className = o.className.replace(/\bscr\b/, 'scr old'); setTimeout(() => o.remove(), 300); }
     root.classList.toggle('page', !!html); if (!html) { if (this.last) play('shut'); this.last = ''; return; } const s = el(`<div class="scr ${dim ? 'dim' : 'free'}">${html}</div>`); S.append(s); s.querySelectorAll('button').forEach(b => b.addEventListener('click', () => play('ui')));
     s.querySelectorAll('input[type=range]').forEach(i => { let l = -1; const fill = () => i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min) * 100 + '%'); fill(); i.addEventListener('input', () => { fill(); const q = (i.value - i.min) / (i.max - i.min), n = Math.round(q * 20); if (n !== l) { l = n; play('tick', null, q); buzz(3); } }); });
-    const c = s.firstElementChild, id = c?.className + (s.querySelector('h2,.logo')?.textContent || ''); if (id !== this.last) { if (this.last !== undefined) play('open'); s.querySelectorAll('.menu .quiet>*,.pan>*,.hm>*,.pit>*,.pick,.res>*').forEach((e, i) => i < 14 && move(e, [{ transform: 'translateX(-14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 40 + i * 45, fill: 'backwards', easing: 'cubic-bezier(.05,.7,.1,1)' })); } else s.style.animation = 'none'; this.last = id; wire?.(s); return s;
+    const c = s.firstElementChild, id = c?.className + (s.querySelector('h2,.logo')?.textContent || ''); if (id !== this.last) { if (this.last !== undefined) { play('open'); pull(); } s.querySelectorAll('.menu .quiet>*,.pan>*,.hm>*,.pit>*,.pick,.res>*').forEach((e, i) => i < 14 && move(e, [{ transform: 'translateX(-14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 620, delay: 40 + i * 45, fill: 'backwards', easing: 'cubic-bezier(.05,.7,.1,1)' })); } else s.style.animation = 'none'; this.last = id; wire?.(s); return s;
   },
   settings(back) {
     ui.screen(`<div class="pan"><header><button class="bk" id="bk" aria-label="返回">${ic('back')}</button><h2 class="ser">設定</h2></header><div class="set"><label>畫質</label><div class="op">${['省電', '標準', '精緻'].map((n, i) => `<button class="${cfg.quality === i ? 'hot' : ''}" data-q="${i}">${n}</button>`).join('')}</div>${[['vol', '音效', 0, 1], ['music', '音樂', 0, 1], ['flash', '閃光', 0, 1]].map(([k, n, a, b]) => `<label for="s${k}">${n}</label><input id="s${k}" type="range" min="${a}" max="${b}" step=".05" value="${cfg[k]}" data-s="${k}">`).join('')}<label>畫面震動</label><div class="op">${['關', '開'].map((n, i) => `<button class="${(cfg.shake ? 1 : 0) === i ? 'hot' : ''}" data-v="${i}">${n}</button>`).join('')}</div></div></div>`,
@@ -162,6 +162,8 @@ export const ui = {
     ui.screen(`<div class="pan card"><header><button class="bk" id="bk" aria-label="返回">${ic('back')}</button><h2 class="ser">${more ? '進階' : '怎麼玩'}</h2><button class="x" id="mo">${more ? '基本' : '進階'}</button>${tut ? '<button class="x" id="tt">教學</button>' : ''}</header><div class="tls">${(more ? Z : A).join('')}</div></div>`, s => { s.querySelector('#bk').onclick = back; s.querySelector('#mo').onclick = () => this.help(back, tut, !more); const t = s.querySelector('#tt'); if (t) t.onclick = tut; });
   },
 };
+/** between two pages three pulls of a wide brush cross the picture and are gone */
+const PULL = el('<div class="pull"><i></i><i></i><i></i></div>'); root.append(PULL); const pull = () => { [...PULL.children].forEach((e, i) => { e._a?.cancel(); e._a = move(e, [{ transform: 'translateX(-118%) skewX(-14deg)' }, { transform: 'translateX(-6%) skewX(-14deg)', offset: .42 }, { transform: 'translateX(118%) skewX(-14deg)' }], { duration: 560, delay: i * 45, easing: 'cubic-bezier(.45,.05,.35,1)' }); }); };
 /** the gauge that belongs to one machine alone: a word and a few marks, or a word and a bar */
 const FACES = ['攻擊核心', '修復核心', '高速核心'], trait = (e, f) => {
   const G = GAUGE[f.name], n = G[0], v = G[1](f), k = f.name === 'asura' ? 3 : 0, w = f.name === 'asura' ? FACES[f.face] : f.name === 'abyss' ? f.tide > .35 ? '滿壓' : f.tide < -.35 ? '低壓' : '水壓' : f.kit.trait[0]; if (e._f !== f) { e._f = f; e._p = -1; e.lastChild.className = n ? 'pp' : 'pp bar'; e.lastChild.innerHTML = n ? '<u></u>'.repeat(n) : '<i></i>'; } txt(e.firstChild, w);

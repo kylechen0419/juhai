@@ -1,4 +1,4 @@
-// every skill as one flat drawing on nothing: node tools/emblem.js <out.png>. tools/relief.py then casts it in metal
+// every skill as one flat drawing on nothing: node tools/emblem.js <out.png>. tools/sticker.py then cuts it out
 const {chromium}=require('playwright'),fs=require('fs');
 const C={sun:['#ffb02e','#e2600a','#5a1e04'],bone:['#ff5a4a','#8d99a8','#252b33'],dragon:['#4dffc0','#0b9c68','#04352a'],king:['#ff4a50','#a00d18','#2c0408'],flame:['#ffa23a','#d23a12','#3c0a04'],lion:['#8fdcff','#1f78c8','#07284e'],moth:['#a9c4ff','#3a56d8','#0d1550'],mount:['#ffd84a','#c98a06','#40290a'],abyss:['#6ffff0','#0f9a94','#03323a'],sakura:['#ffa0b8','#e02e54','#480a1e'],phoenix:['#ffc83c','#ea3c1c','#4a0a08'],asura:['#d0a8ff','#6d3fd8','#1e0c50']};
 let A,B,D;const r1=x=>Math.round(x*10)/10,rad=a=>a*Math.PI/180,P=(r,a)=>[r1(r*Math.cos(rad(a))),r1(r*Math.sin(rad(a)))];
