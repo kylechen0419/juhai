@@ -66,7 +66,7 @@ let still = 0; const wake = () => { still = 0; if (root._idle) cls(root, 'idle',
 const known = (() => { try { return JSON.parse(localStorage.getItem('juhai.known')) || {}; } catch { return {}; } })(), kid = k => SKL.includes(k) && kitNow ? k + kitNow.n : k, learn = k => { const i = kid(k), b = B[k]; if (!b || (known[i] || 0) > 5) return; known[i] = (known[i] || 0) + 1; if (known[i] > 5) cls(b, 'new', false); try { localStorage.setItem('juhai.known', JSON.stringify(known)); } catch {} };
 for (const n of ['pointerup', 'pointercancel', 'blur']) addEventListener(n, letGo, true);
 /** where the eyes are in each portrait, so that the small ones can be cut round them */
-const EYES = { sun: [.44, .40], bone: [.45, .31], dragon: [.45, .40], king: [.43, .39], flame: [.45, .37], lion: [.43, .33], moth: [.45, .37], mount: [.43, .32], abyss: [.42, .34], sakura: [.45, .40], phoenix: [.45, .38], asura: [.45, .38] };
+const EYES = { sun: [.47, .36], bone: [.46, .30], dragon: [.43, .38], king: [.40, .35], flame: [.42, .38], lion: [.42, .35], moth: [.45, .39], mount: [.43, .32], abyss: [.41, .34], sakura: [.42, .34], phoenix: [.48, .35], asura: [.45, .36] };
 const cut = (n, z = 2.5, r = 1) => { const [x, y] = EYES[n], h = z * 1.125 * r, q = (c, k) => (clamp((c * k - .5) / (k - 1)) * 100).toFixed(1) + '%'; return `background-image:url(assets/face_${n}.webp);background-size:${z * 100}% auto;background-position:${q(x, z)} ${q(y, h)}`; };
 export { cut };
 const drive = (e, f, w) => { const L = e.children; for (let i = 0; i < 6; i++) { const v = clamp(f.drv / 100 - i); set(L[i].firstChild, v); cls(L[i], 'ch', v < 1); } cls(w, 'burn', f.burnout); };

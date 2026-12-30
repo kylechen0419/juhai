@@ -251,7 +251,7 @@ const CH0 = V(0, 17, 4), TELL = { red: [2.6, .28, .1], gold: [2.3, 1.35, .35], l
 // ---------- the machine in the menu: it knows when it is being looked at
 let mx = 0, my = 0, mouse = false;
 /** 每台機甲站著時佔多大 [半寬, 半高, 中心高度, 中心偏右]（公尺，量出來的）：鏡頭照這個站遠站近 */
-const FIT = g.FIT = { sun: [44, 73, 68, -8], bone: [54, 70, 63, 0], dragon: [52, 72, 66, 0], king: [62, 82, 75, -21], flame: [49, 68, 62, -1], lion: [51, 72, 66, 5], moth: [47, 70, 65, -4], mount: [45, 66, 60, -1], abyss: [51, 68, 62, -8], sakura: [38, 59, 53, 3], phoenix: [77, 82, 76, -6], asura: [47, 70, 65, -2] };
+const FIT = g.FIT = { sun: [46, 68, 64, -2], bone: [48, 72, 68, 1], dragon: [43, 65, 60, 2], king: [56, 85, 80, -3], flame: [48, 64, 59, 1], lion: [46, 64, 59, 2], moth: [53, 74, 69, -3], mount: [47, 72, 68, 1], abyss: [49, 66, 61, -2], sakura: [38, 60, 55, 3], phoenix: [79, 77, 71, -3], asura: [55, 75, 70, -2] };
 function menuStep(d, dt) {
   const T = g.titan, q = g.menuT, A = T.uAura.value, P = T.P.parts; q.t += dt; if (T.y > 0) { /* it comes down like what it weighs, and the floor knows */ const f = q.fall = (q.fall || 0) + (!(g.fade > .7) && !g.vl ? d : 0); T.y = Math.max(0, 230 - 1150 * f * f); if (T.y === 0) { T.hv = -46; T.shiver = .9; play('stomp', T.p, 2, .9, 'steel', 'steel'); play('land', T.p, 1.2); F.ring(b.copy(T.p).setY(2), 70, .7, C.biome.dust, 3); F.dust(T.p, 34, 9, C.biome.dust, .5); } } T.update(d); if (q.px === null) { q.sv *= Math.exp(-1.7 * dt); q.spin += q.sv * dt; } const w = camera.aspect > 1.2 ? 1 : 0, hk = q.hk ||= clamp(P.head.pivot.y / 100, 1.04, 1.16), y = .35 + .30 + q.spin, free = !(g.fade >= .5) && !g.vl;
   // a hand near it: light wakes along its outline, the weight shifts, the head comes round to the hand

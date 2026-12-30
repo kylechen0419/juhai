@@ -77,10 +77,10 @@ sun.layers.enable(1); hemi.layers.enable(1); key.layers.enable(1);
 
 // ---------- uniforms shared by every material
 /** 機甲輪廓光: cold 左側冷電青, hot 右側熾橘, k 邊緣有多窄(越大越細), box 頂部柔光箱在裝甲上的高光強度, gloss 金屬粗糙度倍率(越小高光越銳) */
-export const EDGE2 = { key: 1.15, cold: [.18, .85, 1.55], hot: [1.9, .62, .13], k: 2.6, box: 3.4, gloss: .84 };
+export const EDGE2 = { key: 1.15, cold: [.18, .85, 1.55], hot: [1.9, .62, .13], k: 2.6, box: 3.4, gloss: .84, grain: .35 /* 漆底鑄造顆粒 */, trim: 1.25 /* 板縫、螺絲的深淺 */ };
 export const U = {
   uT: { value: 0 }, uFog: { value: new THREE.Color() }, uFogSun: { value: new THREE.Color() }, uSunD: { value: V(0, 1, 0) }, uDens: { value: .0011 }, uFogH: { value: 90 }, uFog0: { value: 170 },
-  uCol: { value: null }, uNor: { value: null }, uNoise: { value: null }, uDet: { value: null }, uNight: { value: 0 }, uRim: { value: 1 }, uRimC: { value: V(1, 1, 1) }, uRimA: { value: V(...EDGE2.cold) }, uRimB: { value: V(...EDGE2.hot) }, uBox: { value: new THREE.Vector4(-75, 0, 138, 0) }, uSunC: { value: new THREE.Color() }, uFogC: { value: new THREE.Color() },
+  uCol: { value: null }, uNor: { value: null }, uNoise: { value: null }, uDet: { value: null }, uTrim: { value: null }, uNight: { value: 0 }, uRim: { value: 1 }, uRimC: { value: V(1, 1, 1) }, uRimA: { value: V(...EDGE2.cold) }, uRimB: { value: V(...EDGE2.hot) }, uBox: { value: new THREE.Vector4(-75, 0, 138, 0) }, uSunC: { value: new THREE.Color() }, uFogC: { value: new THREE.Color() },
   uRef: { value: null }, uRefM: { value: new THREE.Matrix4() }, uRip: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, 0, -99, 0)) }, uWet: { value: 1 }, uFeet: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(0, -999, 1, 0)) },
 };
 const FOG_PARS = `uniform vec3 uFog,uFogSun,uFogC,uSunD;uniform float uDens,uFogH,uFog0,uT;varying vec3 vW;
@@ -139,23 +139,25 @@ const EXO = `#include <skinning_pars_vertex>
        else if(g<4){float sd=g==2?1.:-1.,W=w*w*(3.-2.*w);vec3 o=vec3(sd*8.,uExC,-11.);float a=(uEx.y)*W*sd,b=(uEx.x)*W*sd,c=cos(a),s=sin(a);vec3 q=p-o;q.xy=mat2(c,s,-s,c)*q.xy;n.xy=mat2(c,s,-s,c)*n.xy;c=cos(b);s=sin(b);q.xz=mat2(c,s,-s,c)*q.xz;n.xz=mat2(c,s,-s,c)*n.xz;p=o+q;}
        else if(g<8){float k=g==4?uHide.x:g==5?uHide.y:g==6?uHide.z:uHide.w,sd=g==4||g==6?1.:-1.,a=uEx.x*sd*(g<6?.55:1.),c=cos(a),s=sin(a);vec3 o=vec3(sd*14.,108.,-12.),q=(p-o)*k;q.xy=mat2(c,s,-s,c)*q.xy;n.xy=mat2(c,s,-s,c)*n.xy;p=o+q+vec3(0.,sin(t1*1.3+float(g)*1.7)*1.1*k,-1.5*uEx.y);if(k<.03)p=vec3(0.,90.,-4.);}
        else if(g==8){vec3 o=vec3(0.,56.,-9.);float a=(uEx.z+.16*sin(t1*1.1-w*3.))*w*(.55+.45*w),b=(uEx.w+.07*sin(t1*.8-w*2.4))*w,c=cos(a),s=sin(a);vec3 q=p-o;q.xz=mat2(c,s,-s,c)*q.xz;n.xz=mat2(c,s,-s,c)*n.xz;c=cos(b);s=sin(b);q.yz=mat2(c,s,-s,c)*q.yz;n.yz=mat2(c,s,-s,c)*n.yz;p=o+q;}
-       else{vec3 o=vec3(0.,90.,-10.);float h=p.x*.16,a=(uEx.x*sign(p.x)*min(1.,abs(p.x)/14.)+.1*sin(t1*1.4+h*3.-w*4.))*w,b=(uEx.w+.09*sin(t1*1.1+h*5.-w*5.))*w,c=cos(a),s=sin(a);vec3 q=p-o;q.xy=mat2(c,s,-s,c)*q.xy;c=cos(b);s=sin(b);q.yz=mat2(c,s,-s,c)*q.yz;n.yz=mat2(c,s,-s,c)*n.yz;p=o+q;}}
+       else{vec3 o=vec3(0.,90.,-10.);float h=p.x*.16,a=(uEx.x*sign(p.x)*min(1.,abs(p.x)/14.)+.1*sin(t1*1.4+h*.9-w*2.6))*w,b=(uEx.w+.09*sin(t1*1.1+h*1.1-w*3.))*w,c=cos(a),s=sin(a);vec3 q=p-o;q.xy=mat2(c,s,-s,c)*q.xy;c=cos(b);s=sin(b);q.yz=mat2(c,s,-s,c)*q.yz;n.yz=mat2(c,s,-s,c)*n.yz;p=o+q;}}
 #endif`;
 const paintHook = s => {
-  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 pm;varying vec4 vP;varying vec2 vTx;\n#ifdef RIM\nvarying vec3 vRp;\n#endif\n#ifdef USE_SKINNING\nuniform vec4 uSway,uEx,uHide;uniform vec2 uPh;uniform float uT,uExC;\n#endif').replace('#include <skinning_pars_vertex>', EXO).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_SKINNING\nxP=position;exo(xP,objectNormal);\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\ntransformed=xP;\n#endif\nvP=pm;vTx=uv;\n#ifdef RIM\nvRp=position;\n#endif')
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 pm;varying vec4 vP;varying vec2 vTx;\n#ifdef RIM\nattribute vec2 tuv;varying vec2 vTr;varying vec3 vRp;\n#endif\n#ifdef USE_SKINNING\nuniform vec4 uSway,uEx,uHide;uniform vec2 uPh;uniform float uT,uExC;\n#endif').replace('#include <skinning_pars_vertex>', EXO).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n#ifdef USE_SKINNING\nxP=position;exo(xP,objectNormal);\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_SKINNING\ntransformed=xP;\n#endif\nvP=pm;vTx=uv;\n#ifdef RIM\nvTr=tuv;vRp=position;\n#endif')
     // cloth hangs from the shoulders: the lower it is, the later it follows (uSway is a spring in world space)
     .replace('#include <skinning_vertex>', `#include <skinning_vertex>
       #ifdef USE_SKINNING
       if(abs(fract(pm.x+1.)-.25)<.03){float q=clamp((78.-position.y)/62.,0.,1.);q*=q;float t1=uT*uPh.y+uPh.x,rp=.6*sin(t1*.37+position.x*.13);transformed+=uSway.xyz*q+vec3(sin(t1*1.7+position.y*.09+position.x*.05+rp),.25*sin(t1*2.3+position.x*.2),cos(t1*1.3+position.y*.08+position.x*.11-rp))*q*(.35+uSway.w);}
       #endif
-`);
+`).replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef RIM\nif(tuv.x+tuv.y>.0001)gl_Position=projectionMatrix*vec4(mvPosition.xyz*.9988,1.);/* a fitted part lies on its host: always a hair nearer */\n#endif');
   s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
    #define GLOSS ${EDGE2.gloss.toFixed(3)}
    #define EDGEK ${EDGE2.k.toFixed(2)}
    #define PKEY ${EDGE2.key.toFixed(2)}
+   #define CASTG ${EDGE2.grain.toFixed(2)}
+   #define TRIMN ${EDGE2.trim.toFixed(2)}
    uniform highp sampler2DArray uCol,uNor,uDet;uniform sampler2D uNoise;uniform vec3 uSunC;float aoV,wrV,knd,nV,chV,rV;vec3 dN;uniform float uRim,uHurt,uT2,uHit;uniform vec4 uAura;uniform vec3 uRimC,uHitC,uRimA,uRimB;uniform vec4 uBox;varying vec4 vP;varying vec2 vTx;vec4 gC,gN;
    #ifdef RIM
-   varying vec3 vRp;
+   varying vec3 vRp;varying vec2 vTr;uniform sampler2D uTrim;vec3 tr;float bare;
    #endif`)
     .replace('#include <map_fragment>', `bool coat=vP.w>9.5;chV=0.;rV=vP.w;float ly=floor(vP.x+.5);if(ly>-.5){gC=texture(uCol,vec3(vTx,ly));gN=texture(uNor,vec3(vTx,ly));
       float far=smoothstep(40.,260.,length(vViewPosition));if(ly<4.){vec4 g2=texture(uCol,vec3(vTx*.31,ly));gC=mix(gC,g2,far*.6);gN.xy=mix(gN.xy,texture(uNor,vec3(vTx*.31,ly)).xy,far*.6);}
@@ -172,10 +174,17 @@ const paintHook = s => {
       // painted steel: chips along the edges down to primer, then to metal; soot runs down from the seams
       if(coat){float ed=clamp(vP.w-10.,0.,1.);vec3 n1=texture2D(uNoise,vTx*1.13).rgb,n2=texture2D(uNoise,vTx*4.7+.37).rgb,n3=texture2D(uNoise,vTx*vec2(2.3,.21)).rgb;float n=n1.r*.55+n2.g*.45,k=ed*.46+n-.905+.10*(1.-aoV),pr=smoothstep(-.075,-.03,k);chV=smoothstep(0.,.045,k);
        float sc=(1.-smoothstep(.30,.44,texture(uDet,vec3(vTx*1.9,0.)).a))*smoothstep(.45,.62,n1.g+ed*.2),so=clamp((1.-aoV)*1.15*smoothstep(.25,.75,n3.g)+.5*smoothstep(.5,.78,n1.g)*(1.-aoV*.45),0.,.85)*(1.-.62*smoothstep(.1,.35,diffuseColor.g));diffuseColor.rgb*=mix(1.,.93+.14*n2.r,.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.028,.024,.02),so*.8);
-       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.04,.036),max(pr,sc*.55));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.49,.47)*(.7+.5*n2.b),chV);rV=mix(mix(.52+.30*(n1.b-.5),1.35,max(so,pr*.8)),.62,chV);}`)
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.04,.036),max(pr,sc*.55));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.50,.49,.47)*(.7+.5*n2.b),chV);rV=mix(mix(.52+.30*(n1.b-.5),1.35,max(so,pr*.8)),.62,chV);
+       /* cast armour under the coat: the paint lies over a grain, never over a mirror */float nr=1.-smoothstep(30.,190.,length(vViewPosition));if(nr>.01){vec4 dt=texture(uDet,vec3(vTx*3.1,1.));dN=vec3((dt.xy*2.-1.)*nr*CASTG,.5);}}
+      #ifdef RIM
+      /* fitted parts from the detail sheet: hollows and stencils darken, bolts and rims are bare metal */tr=texture2D(uTrim,vTr).rgb;if(vTr.x+vTr.y<.0001)tr=vec3(.5,.5,.7);{float dk=1.-min(tr.b/.7,1.);bare=smoothstep(.735,.93,tr.b);diffuseColor.rgb*=1.-.86*dk;aoV*=1.-.6*dk;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.43,.45),bare*.85);rV=mix(rV,coat?.55:rV,bare);chV=max(chV,bare);}
+      #endif`)
     .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(gC.a*rV*mix(.62,1.3,wrV)+(dN.z-.5)*.62,.14,1.);\n#ifdef RIM\nroughnessFactor=max(roughnessFactor*mix(1.,GLOSS,step(ly,2.5)),.12);\n#endif').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(clamp(gN.b*vP.y,0.,1.),chV);')
     .replace('#include <normal_fragment_maps>', `{vec3 dp1=dFdx(vViewPosition),dp2=dFdy(vViewPosition);vec2 d1=dFdx(vTx),d2=dFdy(vTx);vec3 a=cross(dp2,normal),b=cross(normal,dp1);vec3 T=a*d1.x+b*d2.x,B=a*d1.y+b*d2.y;
-      float iv=max(dot(T,T),dot(B,B));if(iv>0.){iv=inversesqrt(iv);vec2 n=(gN.xy*2.-1.)*1.15+dN.xy*.85;normal=normalize(normal+(-T*n.x-B*n.y)*iv*faceDirection);}
+      float iv=max(dot(T,T),dot(B,B));vec3 n0=normal;if(iv>0.){iv=inversesqrt(iv);vec2 n=(gN.xy*2.-1.)*1.15+dN.xy*.85;normal=normalize(normal+(-T*n.x-B*n.y)*iv*faceDirection);}
+      #ifdef RIM
+      d1=dFdx(vTr);d2=dFdy(vTr);T=a*d1.x+b*d2.x;B=a*d1.y+b*d2.y;iv=max(dot(T,T),dot(B,B));if(iv>0.&&vTr.x+vTr.y>.0001){iv=inversesqrt(iv);vec2 n=(tr.xy-.502)*2.*TRIMN;normal=normalize(normal+(B*n.y-T*n.x)*iv*faceDirection);}
+      #endif
       // whatever the normals do inside one pixel becomes roughness instead of glitter
       vec3 nx=dFdx(normal),ny=dFdy(normal);nV=dot(nx,nx)+dot(ny,ny);float kr=min(.5*(dot(nx,nx)+dot(ny,ny)),.18),a2=roughnessFactor*roughnessFactor;roughnessFactor=sqrt(sqrt(min(a2*a2+kr,1.)));}`)
     .replace('#include <aomap_fragment>', `{reflectedLight.indirectDiffuse*=aoV;float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);reflectedLight.indirectSpecular*=clamp(pow(nv+aoV,exp2(-16.*roughnessFactor-1.))-1.+aoV,0.,1.);
@@ -227,7 +236,7 @@ export async function loadTextures(tick) {
     }
   }
   const mk = (d, s) => { const t = new THREE.DataArrayTexture(d, n, n, L); t.format = THREE.RGBAFormat; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = PHONE ? 4 : 8; if (s) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
-  U.uCol.value = mk(A, 1); U.uNor.value = mk(B); makeDetail();
+  U.uCol.value = mk(A, 1); U.uNor.value = mk(B); makeDetail(); { const i = new Image(); i.src = 'assets/trim.webp'; await i.decode(); tick(); const t = new THREE.Texture(i); t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = PHONE ? 4 : 8; t.needsUpdate = true; U.uTrim.value = t; }
   const tx = async (f, s) => { const t = new THREE.Texture(await loadImg(`assets/${f}.jpg`)); tick(); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (s) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
   U.uNoise.value = await tx('noise'); const pic = async f => { const i = new Image(); i.src = `assets/${f}.webp`; await i.decode(); tick(); const t = new THREE.Texture(i); t.anisotropy = 2; t.needsUpdate = true; return t; }, jpg = async f => { const i = new Image(); i.src = `assets/${f}.jpg`; await i.decode(); tick(); const t = new THREE.Texture(i); t.anisotropy = 2; t.needsUpdate = true; return t; }, [ba, bb, arc, gust, matter] = await Promise.all([pic('blast_a'), pic('blast_b'), jpg('gale_arc'), jpg('gale_gust'), jpg('gale_matter')]); const out = { puff: await tx('puff'), ba, bb, arc, gust, matter }; for (const k in imgs) delete imgs[k]; return out;
 }
@@ -251,27 +260,30 @@ function hinges(P, pos, si, idx) {
   const L = P.ranges.pelvis; if (!L || P.parts.pelvis.pivot.y < 30 || !P.parts.thighL) return; const h = P.parts.pelvis.pivot.y, up = new Map(), at = new Map(), root = i => { while (up.get(i) !== i) { up.set(i, up.get(up.get(i))); i = up.get(i); } return i; };
   const add = i => { if (up.has(i)) return; up.set(i, i); const k = Math.round(pos[i * 3] * 24) * 73856093 ^ Math.round(pos[i * 3 + 1] * 24) * 19349663 ^ Math.round(pos[i * 3 + 2] * 24) * 83492791, j = at.get(k); if (j === undefined) at.set(k, i); else up.set(i, root(j)); };
   for (const [a, n] of L) for (let i = a; i < a + n; i += 3) { const A = idx[i], B = idx[i + 1], C = idx[i + 2]; add(A); add(B); add(C); up.set(root(A), root(B)); up.set(root(B), root(C)); }
-  const box = new Map(); for (const i of up.keys()) { const g = root(i); let b = box.get(g); if (!b) box.set(g, b = { x0: 1e3, x1: -1e3, y0: 1e3, y1: -1e3, z: 0, n: 0 }); const x = pos[i * 3], y = pos[i * 3 + 1]; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.z += pos[i * 3 + 2]; b.n++; }
+  const box = new Map(); for (const i of up.keys()) { const g = root(i); let b = box.get(g); if (!b) box.set(g, b = { x0: 1e3, x1: -1e3, y0: 1e3, y1: -1e3, z0: 1e3, z1: -1e3, z: 0, n: 0 }); const x = pos[i * 3], y = pos[i * 3 + 1]; b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); const z = pos[i * 3 + 2]; b.z += z; b.n++; b.z0 = Math.min(b.z0, z); b.z1 = Math.max(b.z1, z); }
   const K = P.skirt = ['LF', 'LB', 'RF', 'RB'].map((n, i) => ({ n: 'sk' + n, i: P.order.length + i, x: i < 2 ? 1 : -1, f: !(i & 1), low: h, z: 0, m: 0, pivot: V((i < 2 ? 1 : -1) * h * .14, h * 1.045, i & 1 ? 0 : h * .07) }));
   for (const b of box.values()) { b.k = -1; const x = b.x0 > h * .012 ? 0 : b.x1 < -h * .012 ? 2 : -1; if (x < 0 || b.y1 > h * 1.13 || Math.abs(b.z / b.n) > h * .36 || (b.y0 + b.y1) / 2 > h * .985) continue; const k = b.k = x + (b.z / b.n > h * .055 ? 0 : 1); K[k].low = Math.min(K[k].low, b.y0); K[k].m += b.n; }
+  // a bolt, a rim or a cord goes with the plate it sits on, whatever its own place says
+  const B = [...box.values()].filter(b => b.x0 > h * .012 || b.x1 < -h * .012); for (const b of B) b.v = (b.x1 - b.x0 + .5) * (b.y1 - b.y0 + .5) * (b.z1 - b.z0 + .5); B.sort((a, b) => b.v - a.v);
+  for (let i = 1; i < B.length; i++) { const b = B[i], x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2, z = (b.z0 + b.z1) / 2; for (let j = 0; j < i; j++) { const q = B[j]; if (q.v > b.v * 3 && x > q.x0 - .9 && x < q.x1 + .9 && y > q.y0 - .9 && y < q.y1 + .9 && z > q.z0 - .9 && z < q.z1 + .9) { b.k = q.k; break; } } }
   for (const i of up.keys()) { const b = box.get(root(i)); if (b.k >= 0) si[i * 4] = K[b.k].i; }
 }
 export async function loadModel(name, glow) {
   if (protos[name]) return protos[name];
-  const r = await fetch(`assets/${LITE() ? 'm/' : ''}${name}.json`); if (!r.ok) throw new Error(`${name} ${r.status}`); const D = await r.json(), P = { name, parts: {}, order: [], data: { col: D.col, pts: D.pts }, ranges: {} };
+  const r = await fetch(`assets/${LITE() ? 'm/' : ''}${name}.json`); if (!r.ok) throw new Error(`${name} ${r.status}`); const D = await r.json(), P = { name, parts: {}, order: [], data: { col: D.col, pts: D.pts }, ranges: {}, fits: {} };
   for (const [n, parent, p] of D.parts) { P.parts[n] = { i: P.order.length, pivot: V(...p), parent }; P.order.push(n); }
-  const ps = bin(D.pos, Int16Array), ns = bin(D.nor, Int8Array), us = bin(D.uv, Int16Array), ao = bin(D.ao, Uint8Array), wr = D.wr ? bin(D.wr, Uint8Array) : null, ix = bin(D.idx, Uint16Array), lx = D.low ? bin(D.low, Uint16Array) : null, n = ao.length;
+  const ps = bin(D.pos, Int16Array), ns = bin(D.nor, Int8Array), us = bin(D.uv, Int16Array), ao = bin(D.ao, Uint8Array), wr = D.wr ? bin(D.wr, Uint8Array) : null, K0 = D.trim ? D.sets.length - D.trim.host.length : 1e9, tu = new Uint16Array(ao.length * 2), ix = bin(D.idx, Uint16Array), lx = D.low ? bin(D.low, Uint16Array) : null, n = ao.length;
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 4), uv = new Float32Array(n * 2), pm = new Float32Array(n * 4), si = new Uint8Array(n * 4), sw = new Float32Array(n * 4), idx = new Uint32Array(ix.length + (lx ? lx.length : 0));
   for (let i = 0; i < n * 3; i++) { pos[i] = ps[i] * D.s; nor[i] = ns[i] / 127; } for (let i = 0; i < n * 2; i += 2) { uv[i] = us[i] * D.u; uv[i + 1] = 1 - us[i + 1] * D.u; }
   // small ornament goes last in the index, so the shadow pass can stop early
-  const tiny = m => /moss|gold|glow|plasma|lamp|fire|frame|rust|chrome|hosefit/.test(m); let v = 0, r0 = 0, l0 = ix.length; if (lx) for (let i = 0, q = 0, b = 0; i < D.sets.length; b += D.sets[i++][2]) for (const e = q + D.sets[i][4]; q < e; q++) idx[l0 + q] = lx[q] + b; const sets = D.sets.map(([part, mat, nv, ni]) => { const o = { part, mat, nv, ni, v, r: r0 }; v += nv; r0 += ni; return o; }).sort((a, b) => tiny(a.mat) - tiny(b.mat)); P.cast = 0;
-  let e = 0; for (const { part, mat, nv, ni, v, r } of sets) { if (!tiny(mat)) P.cast = e + ni;
+  const tiny = m => /moss|gold|glow|plasma|lamp|fire|frame|rust|chrome|hosefit/.test(m); let v = 0, r0 = 0, l0 = ix.length; if (lx) for (let i = 0, q = 0, b = 0; i < D.sets.length; b += D.sets[i++][2]) for (const e = q + D.sets[i][4]; q < e; q++) idx[l0 + q] = lx[q] + b; const sets = D.sets.map(([part, raw, nv, ni], i) => { const mat = raw.replace('~', ''), o = { part, mat, x: raw !== mat, nv, ni, v, r: r0, k: i < K0 ? 0 : 2 }; v += nv; r0 += ni; return o; }), all = sets.slice(); sets.sort((a, b) => (a.k || tiny(a.mat)) - (b.k || tiny(b.mat))); P.cast = 0;
+  let e = 0; for (const { part, mat, x: extra, nv, ni, v, r, k: fit } of sets) { if (!tiny(mat) && !fit) P.cast = e + ni;
     const k = PAINT[mat] || PAINT.frame, t = k.glow && glow && (mat === 'glow' || mat === 'plasma') ? glow : k.tint, b = P.parts[part].i;
-    for (let i = v; i < v + nv; i++) { col[i * 4] = t[0]; col[i * 4 + 1] = t[1]; col[i * 4 + 2] = t[2]; col[i * 4 + 3] = k.glow ? 1 : ao[i] / 255; pm[i * 4] = k.layer + (KIND[mat] || 0); pm[i * 4 + 1] = k.metal; pm[i * 4 + 2] = k.glow; pm[i * 4 + 3] = k.rough + (k.rough > 9 && wr ? Math.max(0, wr[i] - 1) / 254 : 0); si[i * 4] = b; sw[i * 4] = 1; if (EXTRA[name]) { const e = EXTRA[name](part, mat, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); si[i * 4 + 1] = e / 1000 | 0; si[i * 4 + 2] = e % 1000; } }
-    for (let i = 0; i < ni; i++) idx[e + i] = ix[r + i] + v; (P.ranges[part] ||= []).push([e, ni, mat]); e += ni;
+    for (let i = v; i < v + nv; i++) { col[i * 4] = t[0]; col[i * 4 + 1] = t[1]; col[i * 4 + 2] = t[2]; col[i * 4 + 3] = k.glow ? 1 : ao[i] / 255; pm[i * 4] = k.layer + (KIND[mat] || 0); pm[i * 4 + 1] = k.metal; pm[i * 4 + 2] = k.glow; pm[i * 4 + 3] = k.rough + (k.rough > 9 && wr ? Math.max(0, wr[i] - 1) / 254 : 0); si[i * 4] = b; sw[i * 4] = 1; if (extra && EXTRA[name]) { const e = EXTRA[name](part, mat, pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); si[i * 4 + 1] = e / 1000 | 0; si[i * 4 + 2] = e % 1000; } }
+    for (let i = 0; i < ni; i++) idx[e + i] = ix[r + i] + v; ((fit ? P.fits : P.ranges)[part] ||= []).push([e, ni, mat]); e += ni;
   }
-  hinges(P, pos, si, idx); P.full = ix.length; P.low = lx ? [ix.length, lx.length] : [0, P.cast]; const G = P.geo = new THREE.BufferGeometry(), f = (k, a, s) => G.setAttribute(k, new THREE.BufferAttribute(a, s));
-  f('position', pos, 3); f('normal', nor, 3); f('color', col, 4); f('uv', uv, 2); f('pm', pm, 4); f('skinIndex', si, 4); f('skinWeight', sw, 4); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.setDrawRange(0, P.full); G.computeBoundingSphere(); P.disc = DISC[name] || 100;
+  hinges(P, pos, si, idx); if (D.trim) { /* a fitted part follows the bone and the bend of what it is fitted to */ const hv = bin(D.trim.hv, Uint16Array), q = bin(D.trim.uv, Uint16Array); let j = 0; D.trim.host.forEach((h, n) => { const a = all[h].v, b = all[K0 + n]; for (let i = b.v; i < b.v + b.nv; i++, j++) { const f = a + hv[j]; si[i * 4] = si[f * 4]; if (si[f * 4 + 1] && !si[i * 4 + 1]) { si[i * 4 + 1] = si[f * 4 + 1]; si[i * 4 + 2] = si[f * 4 + 2]; } tu[i * 2] = q[j * 2]; tu[i * 2 + 1] = q[j * 2 + 1]; } }); } P.full = ix.length; P.low = lx ? [ix.length, lx.length] : [0, P.cast]; const G = P.geo = new THREE.BufferGeometry(), f = (k, a, s) => G.setAttribute(k, new THREE.BufferAttribute(a, s));
+  f('position', pos, 3); f('normal', nor, 3); f('color', col, 4); f('uv', uv, 2); f('pm', pm, 4); f('skinIndex', si, 4); G.setAttribute('tuv', new THREE.BufferAttribute(tu, 2, true)); f('skinWeight', sw, 4); G.setIndex(new THREE.BufferAttribute(idx, 1)); G.setDrawRange(0, P.full); G.computeBoundingSphere(); P.disc = DISC[name] || 100;
   if (D.lod) { // the same skin with a third of the triangles, for the distance a fight is seen from
     const li = bin(D.lod, Uint16Array), at = []; let o = 0; for (const c of D.lodn) { at.push(o); o += c; } const J = new Uint32Array(li.length); let q = 0; P.castL = 0; const first = D.sets.map((_, i) => i).sort((a, b) => tiny(D.sets[a][1]) - tiny(D.sets[b][1])), vs = []; { let v = 0; for (const [, , nv] of D.sets) { vs.push(v); v += nv; } }
     for (const i of first) { for (let k = 0; k < D.lodn[i]; k++) J[q++] = li[at[i] + k] + vs[i]; if (!tiny(D.sets[i][1])) P.castL = q; }

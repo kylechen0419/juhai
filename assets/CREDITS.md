@@ -65,3 +65,5 @@ https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks
 ## Fonts (SIL Open Font License 1.1, see fonts/OFL.txt)
 - Noto Sans TC — Google / Adobe
 - Barlow Condensed — The Barlow Project Authors
+
+- `trim.webp` 裝甲細節圖：自製；圖上編號文字以 IPA Gothic 字型（IPA Font License v1.0）繪出。
