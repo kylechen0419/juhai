@@ -20,7 +20,10 @@ const { play } = A, a = V(), b = V(), NAMES = Object.keys(KIT);
 
 // ---------- save. won: which machines have been taken through all eleven, and how hard; lad: a ladder left half-way; pro: the lesson is done
 const fresh = () => ({ pro: 1, won: {}, lad: null, rush: null, last: 'lion', lvl: 0, star: {}, day: null, heat: 0 });
-let save = fresh(); try { const s = JSON.parse(localStorage.getItem('juhai.save')); if (s) { for (const k in save) if (s[k] !== undefined) save[k] = s[k]; /* saves from before the game was only about fighting */ save.pro = 1; if (!s.last && s.mechs?.length) save.last = s.mechs[s.mechs.length - 1]; if (!KIT[save.last]) save.last = 'sun'; if (save.lad && !KIT[save.lad.me]) save.lad = null; } } catch {}
+/** the home screen keeps its own memory, apart from the browser's: what has been won travels there in the address. Only read where nothing is saved yet, and never with anything in it that could be markup */
+const carried = () => { try { const t = atob(new URLSearchParams(location.search).get('k') || ''); return /[<>&]/.test(t) ? null : t; } catch { return null; } };
+const carry = () => { document.querySelector('link[rel=manifest]')?.remove(); try { history.replaceState(null, '', '?k=' + encodeURIComponent(btoa(JSON.stringify(save)))); } catch {} };
+let save = fresh(); try { const s = JSON.parse(localStorage.getItem('juhai.save') || carried()); if (s) { for (const k in save) if (s[k] !== undefined) save[k] = s[k]; /* saves from before the game was only about fighting */ save.pro = 1; if (!s.last && s.mechs?.length) save.last = s.mechs[s.mechs.length - 1]; if (!KIT[save.last]) save.last = 'sun'; if (save.lad && !KIT[save.lad.me]) save.lad = null; } } catch {}
 const store = () => { try { localStorage.setItem('juhai.save', JSON.stringify(save)); } catch {} };
 const LVL = ['簡單', '普通', '困難'], BIO = [['dusk', '地下鐵籠'], ['snow', '冠軍巨蛋'], ['storm', '暴雨鐵場']], NTH = ['一', '二', '三', '四', '五'];
 
@@ -203,7 +206,7 @@ function menu() {
   const nm = sel.me; if (hallOf(nm, menu)) return; const L = save.lad, R = save.rush, DY = dayOf(nm), di = save.day?.d === DY.d ? save.day.i : 0, note = { daily: di > 2 ? '今天已完成' : `今天：${DY.rule[0]}${di ? `　${di}／3` : ''}`, ladder: L ? `${KIT[L.me].n}　第 ${L.i + 1}／11 戰` : ABOUT.ladder, versus: ABOUT.versus, rush: R?.n ? `最佳 ${R.n >= 12 ? '全破' : R.n + ' 場'}` : ABOUT.rush, practice: ABOUT.practice }, tl = (id, i, n) => `<button id="${id}">${ic(i)}<span>${n}</span></button>`;
   ui.screen(`<div class="hall home"><div class="hm">${mt('巨骸', 'lg')}<div class="ms">${Object.keys(MODE).map((k, i) => `<button class="${i ? '' : 'hot'}" data-m="${k}"><b>${k === 'ladder' && L ? '繼續征戰' : MODE[k]}</b><small>${note[k]}</small></button>`).join('')}</div><div class="tot">${row(7)}<b>${total(save)}</b>／36 個目標</div></div><div class="ut">${tl('nb', 'flag', '教學')}${tl('hp', 'book', '玩法')}${tl('st', 'gear', '設定')}${C.full.can() || C.full.ask() ? tl('fs', 'full', '全螢幕') : ''}</div></div>`, s => {
     const on = (q, f) => { const e = s.querySelector(q); if (e) e.onclick = f; }, hm = s.querySelector('.hm'); room(hm.offsetLeft + hm.offsetWidth + 8, s.querySelector('.ut').offsetLeft - 4, 8, C.view.h - 14); for (const b of s.querySelectorAll('[data-m]')) b.onclick = () => { A.initAudio(); select(b.dataset.m); };
-    on('#nb', () => { A.initAudio(); prologue(); }); on('#hp', () => ui.help(menu, prologue)); on('#st', () => ui.settings(menu)); on('#fs', C.full.can() ? C.full.flip : () => ui.large(menu)); fetchNext();
+    on('#nb', () => { A.initAudio(); prologue(); }); on('#hp', () => ui.help(menu, prologue)); on('#st', () => ui.settings(menu)); on('#fs', C.full.can() ? C.full.flip : () => { carry(); ui.large(menu); }); fetchNext();
   }, false);
 }
 /** the second page. Heads on the left, the whole machine in the middle, what it can do on the right, one button to go on. Touch a skill and the machine shows it */
@@ -260,7 +263,7 @@ function menuStep(d, dt) {
   { const o = q.ox.to(F0[3], dt); a.x += Math.cos(y) * o; a.z -= Math.sin(y) * o; b.set(Math.cos(y) * o, cy, -Math.sin(y) * o); } g.look(a, b, fov, 0, q.nx.to((B[0] + B[1]) / 2, dt) * w * (1 - .8 * e), (B[2] + B[3]) / 2); banner.step(dt, T.p, q.up ? 1 + .4 * Math.min(1, q.pu) : 0);
 }
 addEventListener('pointermove', e => { mouse = e.pointerType === 'mouse'; { const q = C.local(e); mx = q[0] / C.view.w * 2 - 1; my = 1 - q[1] / C.view.h * 2; } if (mouse && e.target.closest?.('button,input,.pan')) mouse = false; }, { passive: true });
-const view = document.getElementById('view');
+const view = C.host;
 
 // ---------- frame
 function step(dt) {
@@ -302,7 +305,7 @@ function rung(n, quiet) { const D = C.dyn, k = D.k, aa = D.aa; D.step = n; [D.sh
 let wish = -1; const wantRung = n => { if (!g.duel) return rung(n); if (n !== wish) { wish = n; log(`${g.hz | 0} fps，記下：回合之間再切到第 ${n} 檔`); } };
 const settleRung = () => { if (wish >= 0 && wish !== C.dyn.step) { rung(wish); C.warm(); } wish = -1; calm = bad = 0; }; g.wantRung = wantRung;
 /** the phone took the graphics away (too hot, too little memory). The fight stops until they are back, one step lighter, with what the card itself had painted painted again */
-let lostT = 0, lostBox = null; C.canvas.addEventListener('webglcontextlost', () => { g.lost = true; A.pause(true); lostBox ||= document.createElement('div'); lostBox.className = 'wake ser'; lostBox.textContent = '畫面恢復中'; C.canvas.parentNode.append(lostBox); clearTimeout(lostT); lostT = setTimeout(() => lostBox.textContent = '畫面沒有恢復，請重新整理', 6000); });
+let lostT = 0, lostBox = null; C.canvas.addEventListener('webglcontextlost', () => { g.lost = true; A.pause(true); lostBox ||= document.createElement('div'); lostBox.className = 'wake ser'; lostBox.textContent = '畫面恢復中'; document.body.append(lostBox); clearTimeout(lostT); lostT = setTimeout(() => lostBox.textContent = '畫面沒有恢復，請重新整理', 6000); });
 C.canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); C.revive(); rung(Math.min(LADDER.length - 1, Math.max(2, C.dyn.step + 1))); wish = -1; C.warm(); if (g.duel) prime(); lostBox?.remove(); g.lost = false; inp.hit = {}; if (!g.paused) A.pause(false); log('恢復完成，繼續'); });
 g.rung = rung; g.log = lines; initDiag(() => `${g.st || '載入'}${g.duel ? ' ' + g.duel.state + ' R' + g.duel.round : ''}`); { const m = /^(\d):(\d)$/.exec((() => { try { return localStorage.getItem(TK); } catch {} })() || ''); g.tier0 = m && +m[2] === cfg.quality ? Math.min(+m[1], LADDER.length - 1) : 0; }
 function pace(raw) {

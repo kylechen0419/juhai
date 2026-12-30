@@ -1,5 +1,5 @@
 // Keyboard, mouse and touch, all reduced to one small state object.
-import { cfg, canvas, view, local } from './core.js';
+import { cfg, canvas, host, view, local } from './core.js';
 export const inp = { x: 0, y: 0, lx: 0, ly: 0, down: {}, hit: {}, locked: false, touch: matchMedia('(pointer:coarse)').matches, on: false };
 /** a hand on the glass: a blow, a guard, three skills. The step is in the stick (twice the same way), a blow close to a closed guard is the throw, and the art and the impact come up when there is a use for them */
 export const easy = () => inp.touch && !inp.pad;
@@ -10,7 +10,7 @@ const clear = () => { inp.down = {}; inp.x = inp.y = 0; }; addEventListener('blu
 addEventListener('contextmenu', e => e.preventDefault());
 export const lock = () => { if (inp.touch || document.pointerLockElement) return; try { const p = canvas.requestPointerLock({ unadjustedMovement: false }); p?.catch?.(() => {}); } catch {} };
 export const unlock = () => { try { document.exitPointerLock?.(); } catch {} };
-export let onUnlock = { f: null }; document.addEventListener('pointerlockchange', () => { const was = inp.locked; inp.locked = document.pointerLockElement === canvas; if (was && !inp.locked) { clear(); onUnlock.f?.(); } });
+export let onUnlock = { f: null }; document.addEventListener('pointerlockchange', () => { const was = inp.locked; { const e = document.pointerLockElement; inp.locked = !!e && (e === canvas || e === host); } if (was && !inp.locked) { clear(); onUnlock.f?.(); } });
 const B = ['fire', 'mid', 'hook']; let last = null;
 canvas.addEventListener('mousedown', e => { if (inp.touch) return; if (inp.on && !inp.locked) lock(); press(B[e.button] || 'mid'); last = [e.clientX, e.clientY]; }); addEventListener('mouseup', e => lift(B[e.button] || 'mid'));
 addEventListener('mousemove', e => { if (inp.touch || !inp.on) return; let x = e.movementX || 0, y = e.movementY || 0; if (Math.abs(x) > 300 || Math.abs(y) > 300) return; inp.lx += x; inp.ly += y; });

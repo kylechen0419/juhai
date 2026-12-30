@@ -11,7 +11,7 @@ const root = document.getElementById('ui'), el = h => { const d = document.creat
 // line icons on a 24 grid
 const IC = {
   sword: 'M20.5 3.5 18.8 9 10.5 17.3 6.7 13.5 15 5.2ZM4.6 13.4l6 6M7.4 16.6 3.5 20.5', shield: 'M12 3l7.5 2.6v5.6c0 4.9-3.2 7.9-7.5 9.8-4.3-1.9-7.5-4.9-7.5-9.8V5.6Z', dodge: 'M4 6l6 6-6 6M11 6l6 6-6 6M20.5 7v10',
-  pause: 'M9 6v12M15 6v12', gear: 'M12 8.5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM12 2.5v3M12 18.5v3M2.500 12h3M18.500 12h3M5.3 5.3l2.100 2.1M16.6 16.600l2.1 2.1M5.3 18.700l2.100-2.100M16.600 7.4l2.1-2.1', book: 'M12 6C9.5 4.300 6 4 3 4.500V19c3-.5 6.500-.2 9 1.5 2.500-1.700 6-2 9-1.500V4.500c-3-.5-6.500-.2-9 1.500ZM12 6v14.500', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', flag: 'M6 21V4M6 4h12l-3 4 3 4H6', back: 'M15 5l-7 7 7 7', move: 'M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5', slash: 'M3.5 19.5C10 18.5 17.5 13.5 20.5 3.5c.8 9.5-6 17-17 16Z',
+  pause: 'M9 6v12M15 6v12', gear: 'M12 8.5a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM12 2.5v3M12 18.5v3M2.500 12h3M18.500 12h3M5.3 5.3l2.100 2.1M16.6 16.600l2.1 2.1M5.3 18.700l2.100-2.100M16.600 7.4l2.1-2.1', book: 'M12 6C9.5 4.300 6 4 3 4.500V19c3-.5 6.500-.2 9 1.5 2.500-1.700 6-2 9-1.500V4.500c-3-.5-6.500-.2-9 1.500ZM12 6v14.500', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', share: 'M12 15V3M8 6.500 12 2.500l4 4M8 10H5v11h14V10h-3', plus: 'M4 4h16v16H4ZM12 8v8M8 12h8', phone: 'M7 2.500h10v19H7ZM10.500 5h3M10 10h4v4h-4Z', flag: 'M6 21V4M6 4h12l-3 4 3 4H6', back: 'M15 5l-7 7 7 7', move: 'M12 3v18M3 12h18M9.5 5.5 12 3l2.5 2.5M9.5 18.5 12 21l2.5-2.5M5.5 9.5 3 12l2.5 2.5M18.5 9.5 21 12l-2.5 2.5', slash: 'M3.5 19.5C10 18.5 17.5 13.5 20.5 3.5c.8 9.5-6 17-17 16Z',
   burst: 'M12 2.5l2 5.4 5-2.8-1.6 5.6 5.1 1.8-5.2 2.1 1.5 5.4-5-2.7L12 21.5l-1.8-4.2-5 2.7 1.5-5.4-5.2-2.1 5.1-1.8L5 5.1l5 2.8Z', kick: 'M4 5l7 5 3-1M11 10l-1 6-3 5M10 15l7-3 4 3M19 6l2-2M20.5 9.5H23',
   ram: 'M3 12h9M8 6l6 6-6 6M14 3l2 5 5-2-2 5 3 1-3 1 2 5-5-2-2 5',
   // one for every skill: a picture of what it does
@@ -149,8 +149,8 @@ export const ui = {
   },
   /** the largest picture a telephone gives when it has no full screen for games */
   large(back) {
-    const r = (i, n, d) => `<div class="hw">${ic(i)}<div><b>${n}</b><span>${d}</span></div></div>`;
-    ui.screen(`<div class="pan"><header><button class="bk" id="bk" aria-label="返回">${ic('back')}</button><h2 class="ser">把畫面放到最大</h2></header><p>這支手機的瀏覽器只讓影片用全螢幕，遊戲沒有按鈕可以按。照下面做，畫面最大：</p><div class="hws">${r('move', '在 Claude App 裡玩', '手機直著拿，不用轉。畫面會自己橫過來，鋪滿整個螢幕')}${r('gust', '在 Safari 裡玩', '手機轉橫，點網址旁邊的選單，選「隱藏工具列」。要叫它回來，點一下螢幕最底下')}</div></div>`, s => { s.querySelector('#bk').onclick = back; });
+    const r = (i, n, t, d) => `<li><i>${n}</i>${ic(i)}<b>${t}</b><span>${d}</span></li>`;
+    ui.screen(`<div class="pan big"><header><button class="bk" id="bk" aria-label="返回">${ic('back')}</button><h2 class="ser">真正的全螢幕</h2></header><p>iPhone 的 Safari 不准遊戲自己放大。加到主畫面一次，之後點圖示打開，就沒有網址列。</p><ol class="st3">${r('share', 1, '點「分享」', '在右下角「⋯」裡面')}${r('plus', 2, '加入主畫面', '往下滑就看到，再按「加入」')}${r('phone', 3, '點圖示開始', '回到主畫面，點「巨骸」')}</ol><p class="no"><b>不要選「隱藏干擾項目」</b>那會把整個遊戲畫面藏起來。看不到機甲時，點網址列旁的選單，選「顯示隱藏項目」。</p></div>`, s => { s.querySelector('#bk').onclick = back; });
   },
   /** eight tiles, one breath each; the finer things are a second leaf */
   help(back, tut, more) {

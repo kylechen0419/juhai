@@ -55,7 +55,9 @@ const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform
 export const slow = v => { try { if (v === undefined) return localStorage.getItem(SLOW) === '1'; if (v) localStorage.setItem(SLOW, '1'); else localStorage.removeItem(SLOW); } catch {} return false; };
 let lite = null; const LITE = () => lite ??= cfg.quality === 0 || cfg.quality === 1 && (slow() || PHONE && !APPLE && (navigator.hardwareConcurrency || 8) <= 4);
 
-export const canvas = document.getElementById('view');
+/* Safari can hide a piece of a page for good (「隱藏干擾項目」), and it finds that piece again by its name and place. One slip of the thumb and the whole fight was gone on every visit. So the picture lives inside a box with a new name each time;
+   the old canvas stays where it was, empty, and is what such a memory finds */
+export const canvas = document.createElement('canvas'), host = document.createElement('j-' + Math.random().toString(36).slice(2, 9)); { const o = document.getElementById('view'), r = host.attachShadow({ mode: 'open' }); host.style.cssText = 'position:fixed;inset:0;display:block'; canvas.style.cssText = 'width:100%;height:100%;display:block'; r.append(canvas); o.after(host); }
 export const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: PHONE ? 'default' : 'high-performance' }); // iPhones run skinned scenes slower when asked for 'high-performance' (WebKit 276959)
 /** eleven bits a channel instead of sixteen, no alpha: half the memory traffic, and on a phone that is where the time goes */
 const SLIM = PHONE && (() => { const t = new THREE.WebGLRenderTarget(4, 4, { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat, depthBuffer: false }), gl = renderer.getContext(); renderer.setRenderTarget(t); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; renderer.setRenderTarget(null); t.dispose(); while (gl.getError()); return ok; })();
