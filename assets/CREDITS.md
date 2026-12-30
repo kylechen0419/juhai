@@ -55,5 +55,5 @@ https://unity.com/blog/engine-platform/free-vfx-image-sequences-flipbooks
 - Energy Sword Swing Heavy by Qvantor — https://freesound.org/s/886841/
 
 ## Fonts (SIL Open Font License 1.1, see fonts/OFL.txt)
-- Noto Serif TC, Noto Sans TC — Google / Adobe
+- Noto Sans TC — Google / Adobe
 - Barlow Condensed — The Barlow Project Authors

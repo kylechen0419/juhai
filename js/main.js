@@ -12,14 +12,14 @@ import { initProps, initWater } from './props.js';
 import { TUNE } from './tune.js'; import { lens } from './lens.js';
 import { ui, loading, K, sheet, cut, mt, ic, pic } from './ui.js';
 import { GOALS, stars, count, total, master, earn, row, daily, today, HEAT, advice } from './goals.js';
-import { Tutor } from './tutor.js'; import { banner, loadGarage } from './banner.js'; import { wear } from './livery.js';
+import { Tutor } from './tutor.js'; import { banner, loadHangar } from './banner.js'; import { wear } from './livery.js';
 import { prime } from './show.js';
 import { flock, startle } from './birds.js';
 import { inp, easy, endFrame, lock, unlock, onUnlock, pollPad } from './input.js';
 const { play } = A, a = V(), b = V(), NAMES = Object.keys(KIT);
 
 // ---------- save. won: which machines have been taken through all eleven, and how hard; lad: a ladder left half-way; pro: the lesson is done
-const fresh = () => ({ pro: 1, won: {}, lad: null, rush: null, last: 'sun', lvl: 0, star: {}, day: null, heat: 0 });
+const fresh = () => ({ pro: 1, won: {}, lad: null, rush: null, last: 'lion', lvl: 0, star: {}, day: null, heat: 0 });
 let save = fresh(); try { const s = JSON.parse(localStorage.getItem('juhai.save')); if (s) { for (const k in save) if (s[k] !== undefined) save[k] = s[k]; /* saves from before the game was only about fighting */ save.pro = 1; if (!s.last && s.mechs?.length) save.last = s.mechs[s.mechs.length - 1]; if (!KIT[save.last]) save.last = 'sun'; if (save.lad && !KIT[save.lad.me]) save.lad = null; } } catch {}
 const store = () => { try { localStorage.setItem('juhai.save', JSON.stringify(save)); } catch {} };
 const LVL = ['簡單', '普通', '困難'], BIO = [['dusk', '地下鐵籠'], ['snow', '冠軍巨蛋'], ['storm', '暴雨鐵場']], NTH = ['一', '二', '三', '四', '五'];
@@ -315,7 +315,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) pause
 
 (async () => {
   try {
-    const tk = () => loading.tick(), tex = await C.loadTextures(tk), first = [...new Set([save.last])]; await Promise.all([loadGarage(), ...first.map(n => C.loadModel(n, KIT[n].glow)), ...['street', 'city', 'vista', 'wall'].map(n => C.loadModel(n))].map(p => p.then(tk))); F.initFx(tex); W.buildWorld(); initProps(); initWater(); rung(g.tier0, true); C.resize(true); stage(save.last, 1); menu(); C.warm();
+    const tk = () => loading.tick(), tex = await C.loadTextures(tk), first = [...new Set([save.last])]; await Promise.all([loadHangar(), ...first.map(n => C.loadModel(n, KIT[n].glow)), ...['street', 'city', 'vista', 'wall'].map(n => C.loadModel(n))].map(p => p.then(tk))); F.initFx(tex); W.buildWorld(); initProps(); initWater(); rung(g.tier0, true); C.resize(true); stage(save.last, 1); menu(); C.warm();
     requestAnimationFrame(t => { prev = t; frame(t); loading.done(); g.ready = true; const L = save.lad, q = [...(L ? [L.me, foes(L.me)[L.i], foes(L.me)[L.i + 1]].filter(Boolean) : ['sun', 'flame']), ...(C.PHONE ? [] : NAMES)]; /* a phone keeps only what is needed next in memory */ (async () => { for (const n of q) { while (g.duel) await new Promise(r => setTimeout(r, 500)); /* never unpack a machine in the middle of a fight */ await C.loadModel(n, KIT[n].glow).catch(() => {}); await new Promise(r => setTimeout(r, 1200)); } })(); });
   } catch (e) { console.error(e); loading.el.insertAdjacentHTML('beforeend', `<p style="max-width:80vw">讀不進來：${String(e.message || e)}<br>這個遊戲需要支援 WebGL 2 的瀏覽器，請用新版 Chrome、Edge 或 Safari 再開一次。</p>`); }
 })();
