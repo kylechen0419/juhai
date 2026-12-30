@@ -294,12 +294,12 @@ let owe = 0; const even = r => { const n = Math.round(r * 60), d = r - n / 60; i
 /** the fight runs on the clock, not on the picture: a slow frame is made up in several short steps, so a tired phone shows fewer pictures of the same fight and never a slow one */
 function frame(t) {
   requestAnimationFrame(frame); const raw = (t - prev) / 1000 || .016; prev = t; if (g.manual || g.lost) return; const all = Math.min(.24, even(raw)), n = Math.ceil(all / .034 - .01) || 1, dt = all / n; pollPad(all); fps = lerp(fps, 1 / Math.max(raw, .001), .03);
-  for (let i = 0; i < n; i++) step(dt); draw(all); g.fps = fps; watch(raw); pace(raw);
+  const w0 = performance.now(); for (let i = 0; i < n; i++) step(dt); draw(all); g.fps = fps; watch(raw, performance.now() - w0); pace(raw);
 }
 /** keep it smooth. A window of 24 pictures under 50 fps twice in a row, or one under 32: give something up, in this order: shadow detail and contact shade, light shafts and lens, edge samples, sharpness.
     Nothing changes while two are fighting, see wantRung. What a device settles on is remembered, so it starts there next time. A steady 30 that nothing improves is a screen held at 30 (low-power mode): then the good picture comes back */
 const LADDER = C.PHONE ? [[1, .7, 1, 1, 1, 4, 1], [.75, .5, .9, 1, 0, 4, 2], [.67, 0, .8, .92, 0, 4, 2], [.5, 0, .7, .84, 0, 4, 9]] : [[1, 1, 1, 1, 1, 4, 1], [.5, 1, 1, 1, .75, 4, 1], [.5, .5, .75, 1, .5, 4, 1], [.5, 0, .55, .92, .5, 4, 2], [.5, 0, .45, .82, 0, 2, 2], [.5, 0, .35, .7, 0, 2, 3]];
-let calm = 0, bad = 0, winN = 0, winT = 0, rough = 0, lastRaw = 0, ups = 0, cap = 0, skip = 40; const TK = 'juhai.tier3'; C.slow(false);
+let calm = 0, bad = 0, winN = 0, winT = 0, ups = 0, skip = 40, from = null, tries = 0, hold = 0, slowF = 0; const TK = 'juhai.tier4'; C.slow(false);
 function rung(n, quiet) { const D = C.dyn, k = D.k, aa = D.aa; D.step = n; [D.sh, D.taps, D.part, D.k, D.ao, D.aa, D.mir] = LADDER[n]; if (D.k !== k || D.aa !== aa) C.resize(true); log(`畫質切到第 ${n} 檔${D.k !== k || D.aa !== aa ? '，重建 render target' : ''}`); calm = bad = 0; skip = 10; if (!quiet) try { localStorage.setItem(TK, n + ':' + cfg.quality); } catch {} }
 /** a change of quality throws away and rebuilds everything the picture is drawn into, so it waits for a moment when nobody is fighting: the menu, the start of a match, the veil between two rounds */
 let wish = -1; const wantRung = n => { if (!g.duel) return rung(n); if (n !== wish) { wish = n; log(`${g.hz | 0} fps，記下：回合之間再切到第 ${n} 檔`); } };
@@ -307,12 +307,14 @@ const settleRung = () => { if (wish >= 0 && wish !== C.dyn.step) { rung(wish); C
 /** the phone took the graphics away (too hot, too little memory). The fight stops until they are back, one step lighter, with what the card itself had painted painted again */
 let lostT = 0, lostBox = null; C.canvas.addEventListener('webglcontextlost', () => { g.lost = true; A.pause(true); lostBox ||= document.createElement('div'); lostBox.className = 'wake ser'; lostBox.textContent = '畫面恢復中'; document.body.append(lostBox); clearTimeout(lostT); lostT = setTimeout(() => lostBox.textContent = '畫面沒有恢復，請重新整理', 6000); });
 C.canvas.addEventListener('webglcontextrestored', () => { clearTimeout(lostT); C.revive(); rung(Math.min(LADDER.length - 1, Math.max(2, C.dyn.step + 1))); wish = -1; C.warm(); if (g.duel) prime(); lostBox?.remove(); g.lost = false; inp.hit = {}; if (!g.paused) A.pause(false); log('恢復完成，繼續'); });
-g.rung = rung; g.log = lines; initDiag(() => `${g.st || '載入'}${g.duel ? ' ' + g.duel.state + ' R' + g.duel.round : ''}`); { const m = /^(\d):(\d)$/.exec((() => { try { return localStorage.getItem(TK); } catch {} })() || ''); g.tier0 = m && +m[2] === cfg.quality ? Math.min(+m[1], LADDER.length - 1) : 0; }
+g.rung = rung; g.pace = pace; g.log = lines; initDiag(() => `${g.st || '載入'}${g.duel ? ' ' + g.duel.state + ' R' + g.duel.round : ''}`); { const m = /^(\d):(\d)$/.exec((() => { try { return localStorage.getItem(TK); } catch {} })() || ''); g.tier0 = m && +m[2] === cfg.quality ? Math.min(+m[1], LADDER.length - 1) : 0; }
 function pace(raw) {
-  if (g.paused || raw > .6 || document.visibilityState !== 'visible') { skip = 10; return; } if (skip > 0) { skip--; winN = winT = rough = 0; lastRaw = raw; return; }
-  winN++; winT += raw; rough += Math.abs(raw - lastRaw); lastRaw = raw; if (winN < 24 && winT < 1.2) return; const f = g.hz = winN / winT, even = rough / winN < .0025, D = C.dyn, last = LADDER.length - 1; winN = winT = rough = 0;
-  if (even && f > 28.8 && f < 31.2 && cap < 9) { if (++cap === 4) { cap = 9; if (D.step > 1) wantRung(1); return; } } else if (cap < 9) cap = 0; else if (f < 28) cap = 10; if (cap === 9 && even && f > 28.8) return;
-  if (f < 50) { calm = 0; if (++bad >= 2 || f < 32) { if (D.step < last) wantRung(Math.min(last, Math.max(wish, D.step + (f < 24 ? 2 : 1)))); } } else { bad = 0; if (f > 57 && ++calm > 40 && D.step > 0 && ups < 2) { if (wish < 0) { ups++; wantRung(D.step - 1); } } }
+  if (g.paused || raw > .6 || document.visibilityState !== 'visible') { skip = 10; return; } if (skip > 0) { skip--; winN = winT = 0; return; }
+  winN++; winT += raw; if (winN < 24 && winT < 1.2) return; const f = g.hz = winN / winT, D = C.dyn, last = LADDER.length - 1; winN = winT = 0;
+  /* Going down must buy something. If the lightest picture is no faster than the one the descent began with, the phone is holding the screen back by itself (heat, low battery), and the best picture costs nothing: back to it, and no more tries for a while */
+  const kind = g.duel ? 2 : 1; if (hold > performance.now()) { calm = bad = 0; return; }
+  if (D.step === last && from && from.kind === kind) { from.after += f; if (++tries < 5) return; const a = from.after / tries, b = from; from = null; if (a < b.f * 1.12) { log(`降畫質沒有變快（${b.f | 0} → ${a | 0} fps），是手機自己限速，畫質調回第 ${b.step} 檔`); hold = performance.now() + 3e5; wantRung(b.step); return; } }
+  if (f < 50) { calm = 0; if (++bad < 2) slowF = f; else { bad = 0; if (D.step < last) { if (!from || from.kind !== kind) from = { f: (f + slowF) / 2, step: D.step, kind, after: 0 }; tries = 0; wantRung(Math.min(last, D.step + 1)); } } } else { bad = 0; if (f > 57) { if (++calm > 14 && D.step > 0 && ups < 3 && wish < 0) { calm = 0; ups++; from = null; wantRung(D.step - 1); } } else calm = 0; }
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); }); addEventListener('pointerdown', () => A.initAudio(), { once: true }); addEventListener('keydown', () => A.initAudio(), { once: true });
 

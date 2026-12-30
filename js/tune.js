@@ -13,6 +13,9 @@ export const TUNE = {
   /** 搖桿（底座永遠不動）。以下都是「推到幾成」：dead 推超過才開始走, full 推到這裡就是全速, up 往上跳、往下蹲要推多深,
       reach 推滿是底座寬度的幾倍；flick 快推兩下閃避: out 推過算一下, back 回到這裡算放開, gap 兩下最多隔幾毫秒 */
   stick: { dead: .2, full: .55, up: .6, reach: .31, flick: { out: .62, back: .34, gap: 260 } },
+  /** 被打中的那一格：pose 凍結時身體已經被打歪幾成（light 普攻、heavy 重擊、air 打飛；1 = 整個到位）, kick 推開的衝勁幾倍, grip 腳底抓地多快把它煞住,
+      lean 凍結時整個身體沿著力道錯開幾公尺, give 凍結放開那一刻的第二拍（退步聲、腳下揚塵）多重 */
+  struck: { light: .84, heavy: .92, air: .66, kick: 1.5, grip: 5.6, lean: 5, give: 1 },
   /** 腳步反應：walk 起步與煞車多快（越大越跟手，原本 15）, crouch 起跳前蹲多久（秒，原本 .085） */
   foot: { walk: 27, crouch: .055 },
   tempo: {
@@ -55,7 +58,7 @@ export const TUNE = {
   combo: {
     air: 2,          // 普攻最多把空中的對手頂幾次，再要就得用技能
     scale: .085,     // 「力道」：第二下起每下少多少傷害
-    plain: { mount: .8, bone: .88, king: .88, abyss: .85 }, // 個別機體的普攻傷害再乘幾成（這幾台只按普攻勝率過高）
+    plain: { mount: .8, bone: .72, king: .8, abyss: .72 }, // 個別機體的普攻傷害再乘幾成（這幾台只按普攻勝率過高）
     floor: .25,      // 傷害最低剩幾成
     cap: 9,          // 打到第幾下強制倒地，倒地後普攻打不到
   },
